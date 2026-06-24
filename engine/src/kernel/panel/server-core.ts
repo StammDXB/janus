@@ -1,0 +1,106 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import type { Realm } from "../realm.js";
+import { layoutPath, parseLayout, DEFAULT_LAYOUT } from "./layout.js";
+import { gatherPanelData } from "./data.js";
+import { renderLivePanel } from "./render-live.js";
+
+export interface PanelRequest {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  body?: unknown;
+}
+
+export interface PanelResponse {
+  status: number;
+  contentType: string;
+  body: string;
+}
+
+export interface PanelServerCtx {
+  dataRoot: string;
+  realm: Realm;
+  token: string;
+  now: () => string;
+  chat: (msg: string, now: string) => Promise<{ reply: string; model: string }>;
+  action: (name: string, args: unknown, now: string) => Promise<{ ok: boolean; detail?: string }>;
+}
+
+const FORBIDDEN: PanelResponse = {
+  status: 403,
+  contentType: "application/json",
+  body: JSON.stringify({ error: "forbidden" }),
+};
+
+const NOT_FOUND: PanelResponse = {
+  status: 404,
+  contentType: "application/json",
+  body: JSON.stringify({ error: "not found" }),
+};
+
+const INTERNAL_ERROR: PanelResponse = {
+  status: 500,
+  contentType: "application/json",
+  body: JSON.stringify({ error: "internal error" }),
+};
+
+export function generatePanelToken(seed: string): string {
+  return createHash("sha256").update(seed).digest("hex").slice(0, 32);
+}
+
+async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<PanelResponse> {
+  const { method, path } = req;
+
+  if (method === "GET" && path === "/") {
+    let layout = DEFAULT_LAYOUT;
+    try {
+      const contents = readFileSync(layoutPath(ctx.dataRoot), "utf8");
+      layout = parseLayout(contents);
+    } catch {
+      // file missing or unparseable — fall back to DEFAULT_LAYOUT
+    }
+    const data = await gatherPanelData(ctx.dataRoot, ctx.now());
+    return {
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: renderLivePanel(layout, data, ctx.token),
+    };
+  }
+
+  if (method === "GET" && path === "/api/state") {
+    const data = await gatherPanelData(ctx.dataRoot, ctx.now());
+    return { status: 200, contentType: "application/json", body: JSON.stringify(data) };
+  }
+
+  if (method === "POST" && path === "/api/action") {
+    const b = req.body as { name: string; args: unknown };
+    const r = await ctx.action(b.name, b.args, ctx.now());
+    return { status: 200, contentType: "application/json", body: JSON.stringify(r) };
+  }
+
+  if (method === "POST" && path === "/api/chat") {
+    const b = req.body as { message: string };
+    const r = await ctx.chat(b.message, ctx.now());
+    return { status: 200, contentType: "application/json", body: JSON.stringify({ reply: r.reply }) };
+  }
+
+  return NOT_FOUND;
+}
+
+const FAVICON: PanelResponse = {
+  status: 204,
+  contentType: "image/x-icon",
+  body: "",
+};
+
+export async function handlePanelRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<PanelResponse> {
+  // Favicon is a harmless browser auto-request — return empty 204 before token check.
+  if (req.method === "GET" && req.path === "/favicon.ico") return FAVICON;
+  if (req.query.token !== ctx.token) return FORBIDDEN;
+  try {
+    return await routeRequest(req, ctx);
+  } catch {
+    return INTERNAL_ERROR;
+  }
+}

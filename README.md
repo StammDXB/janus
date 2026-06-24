@@ -1,0 +1,180 @@
+# Janus
+
+**Your own AI. On your machine. Under your rules.**
+
+Janus is a local-first, Claude-powered personal AI operating system. It runs your work life and your personal life as two worlds that never bleed into each other, remembers you in plain files you own, uses your real tools to actually get things done, and grows new abilities for itself behind a gate it is physically unable to bypass. Every autonomous move it makes is written to a tamper-evident ledger that you control.
+
+Most AI assistants ask you to trust them. Janus is built so you do not have to.
+
+It is named for the two-faced Roman god of thresholds. The two faces are your `business` and `personal` realms, walled apart. The threshold is the gateway that every single action has to pass through.
+
+> **Status: alpha, in active development.** The engine is solid, tested (500+ passing tests), and safe by construction, but Janus is still growing capability by capability toward a verifiable "birth" bar. Run it on your own machine, read the constitution it ships with, and raise the autonomy dial only as your trust grows.
+
+## Why Janus is different
+
+Plenty of local-first AI agents exist now. What sets Janus apart is the **safety envelope** that most of them skip.
+
+- **A hard wall between your two lives.** `business` and `personal` are separate worlds. A work task cannot read, write, or even see your personal data, and the reverse is true too. The wall is enforced at the memory layer, the file layer, and every write path, with tests that fail the moment it ever leaks.
+- **A constitution it cannot rewrite.** Janus is governed by a short set of non-negotiables: realm separation, your files are the truth, secrets live only in your keychain, draft but never send, bounded autonomy. Janus may propose amendments. Only you can ratify them. The system can never edit its own constitution.
+- **It builds itself, never behind your back.** Janus can author its own skills and wire up its own capabilities. But every durable change has to pass a regression test it can never score below, ship its own new test so that coverage can never quietly rot, clear an independent auditor that the reasoning side cannot influence, and earn your sign-off. The part that asks is never the part that approves.
+- **One switch, and it stops.** Every model call flows through a single chokepoint: a killswitch you hold, then a spend cap that fails safe, then a hash-chained ledger. Hit pause and the next turn aborts cleanly, leaving your files intact.
+- **Your secrets stay yours.** Credentials live only in the macOS Keychain, referenced by name. They never touch a file or a memory record. A gate refuses to write anything that even looks like a secret.
+
+Your files are the source of truth. The search index is derived from them. Delete it and rebuild it from your Markdown at any time.
+
+## What Janus can do
+
+- **Talk to you, and act for you.** Chat with Janus in your terminal or in a local panel. In the same conversation he can pull from your memory, run your skills, and read or create Apple Reminders and Calendar events, all of it governed and logged.
+- **Remember you for real.** Tiered, per-realm memory in plain Markdown, with reflection that distils the noise into durable knowledge over time.
+- **Know what you are working toward.** Capture your goals across five life domains (economical, emotional, professional, personal projects, social). Janus keeps them in view.
+- **Run his own house.** A live, local-only control panel: a two-pane home with a cockpit on one side (killswitch, budget, never-downgrade coverage, proposal inbox, autonomy ledger) and a chat with Janus on the other.
+- **Onboard you in minutes.** A guided, multiple-choice setup wizard that captures your profile, your goals, and your integrations, constitution-first.
+
+## How to Start
+
+**You will need:**
+
+- **macOS.** Janus uses the Keychain for secrets and launchd for scheduled work.
+- **Node.js 22.5 or newer.** Janus uses the built-in `node:sqlite` module.
+- **The Claude Code CLI, installed and signed in** (`claude --version` should print a version). Janus thinks with Claude through your existing subscription.
+- **git 2.17 or newer.**
+
+**1. Get it running.** All commands run from the repo root.
+
+```bash
+git clone https://github.com/stammdxb/janus.git
+cd janus
+npm install
+npm run build
+```
+
+**2. Set it up.** Seed a clean state, then let the wizard onboard you.
+
+```bash
+npm run janus -- init
+npm run janus -- onboard
+```
+
+The wizard walks you through your profile, your goals by domain, and optional integrations, across both realms, constitution-first. (Pass `--realm business` or `--realm personal` to set up just one.)
+
+**3. Open his home.** Start the live control panel. It is local only and token-protected.
+
+```bash
+npm run janus -- panel serve
+```
+
+Open the `http://127.0.0.1:7777/?token=...` URL it prints. You get a live cockpit and a chat pane, side by side.
+
+**4. Or just talk to him in the terminal.**
+
+```bash
+npm run janus -- chat
+```
+
+Ask him "what can you do?", tell him to remember something and recall it later, or ask him to set a reminder.
+
+**Reset to a clean slate at any time:**
+
+```bash
+rm -rf data && npm run janus -- init
+```
+
+## Command reference
+
+**Core**
+- `janus init`: seed a zero-state `data/` tree (constitution, realm folders, control plane). Re-runnable.
+- `janus boot`: load the constitution and print identity and realm health.
+- `janus run "<task>" --realm <business|personal>`: run one task in a realm, with the wall enforced.
+- `janus chat [--realm <business|personal>]`: interactive REPL. In-session slash commands: `/realm`, `/remember`, `/reflect`, `/reindex`, `/capabilities`, `/help`, `/exit`. In chat, Janus can use his tools (skills, Apple reminders and calendar, memory recall, goals) through a governed, kernel-controlled tool loop.
+
+**Memory**
+- `janus remember "<text>" --realm <r> [--type episodic|semantic|procedural]`: store a memory (importance-gated, secret-rejected).
+- `janus recall "<query>" --realm <r>`: retrieve, scoped to the realm.
+- `janus reflect --realm <r>`: distil episodic memories into durable semantic ones, and prune decayed ones.
+- `janus reindex`: rebuild the search index from files.
+- `janus supersede <id> "<corrected text>" --realm <r>`: replace a memory with a correction (gated, rebuilds the index).
+- `janus forget <id> --realm <r>`: retire a memory (gated; an isolated auditor pre-checks it, and safety-tagged records are refused).
+
+**Goals**
+- `janus goals add --realm <r> --domain <economical|emotional|professional|personal-projects|social> "<statement>"`: add a goal in a domain.
+- `janus goals list --realm <r>`: list goals for a realm, grouped by domain.
+
+**Self-building skills**
+- `janus skill new|list|search|show`: author and browse skills (ephemeral scratch vs durable).
+- `janus skill propose <slug>` and `janus skill apply <id>`: run a durable skill through the gate (worktree, then eval plus coverage plus isolated auditor, then your sign-off, then git lineage). Propose-only by default.
+
+**Integrations**
+- `janus integration list --realm <r>`: list integrations and their status.
+- `janus integration show <name> --realm <r>`: show integration metadata.
+- `janus integration install <name> --realm <r> [--scopes <s>] [--dial <A0-A5>]`: install a vetted Apple integration (gated: auditor scan plus hash pin). Supported: `apple-reminders`, `apple-calendar`.
+- `janus integration activate <name> --realm <r>`: activate an installed integration (re-verifies the hash).
+- `janus integration revoke <name> --realm <r>`: revoke an integration (fail-safe).
+
+**Schedule**
+- `janus schedule register <id> --realm <r> [--hour <0-23>] [--minute <0-59>]`: register a nightly reflect and reindex job (defaults to 03:00).
+- `janus schedule list`: list scheduled jobs.
+- `janus schedule show <id>`: show a scheduled job.
+- `janus schedule run <id>`: run a scheduled job immediately (this is the launchd entry point).
+- `janus schedule install <id>`: load the job into launchd (writes a `~/Library/LaunchAgents` plist).
+- `janus schedule uninstall <id>`: unload from launchd and remove the plist.
+- `janus schedule delete <id>`: delete the job file (uninstall from launchd first).
+
+**Onboarding**
+- `janus onboard [--realm <r>]`: a constitution-first interactive wizard (multiple-choice profile, goals by domain, offered integration setup) that writes your profile, persona, and autonomy dial. Omit `--realm` to run both realms in sequence.
+
+**Outbox (draft, never send)**
+- `janus outbox draft --realm <r> --kind <k> --title "<t>" "<body>"`: Janus drafts a work-product to a review area. It is never sent.
+- `janus outbox list|show <id>`: review drafts. `janus outbox approve <id>`: your sign-off (it still does not send; sending is a future gated action).
+
+**Credentials (secret only in the Keychain)**
+- `janus cred request <name> --realm <r> --service <s> --account <a> --scope <sc>`: register a credential (metadata only, no secret).
+- `JANUS_CRED_SECRET='...' janus cred grant <name> --realm <r>`: store the secret in the macOS Keychain (read from the env var, never from argv, never logged).
+- `janus cred show|list`: metadata only, never the secret. `janus cred revoke <name> --realm <r>`: delete from the Keychain (fail-safe).
+
+**Control plane**
+- `janus eval [--live] [--update-baseline]`: run the never-downgrade gate (deterministic plus optional live-judge tiers).
+- `janus pause "<reason>"` and `janus resume`: the killswitch. The next model turn aborts cleanly, and it is recoverable.
+- `janus ledger [--verify] [--tail N]`: the hash-chained autonomy ledger. `--verify` confirms the chain is intact.
+- `janus budget --realm <r>`: today's spend against the fail-safe cap.
+
+**Control panel** (local only, no remote exposure)
+- `janus panel serve [--port <n>] [--realm <r>]`: start the live panel server (127.0.0.1 only, token-protected; defaults to port 7777, realm business). This is the two-pane home: live cockpit plus chat plus governed operator actions. Ctrl-C to stop.
+- `janus panel render [--out <path>]`: render a static snapshot of the cockpit to HTML at `data/control/panel.html`.
+- `janus panel propose --layout <file> --realm <r>` and `janus panel apply <id>`: Janus re-decorates his own panel through the gate (propose-only; the safe class is `data/` only, so he can never rewrite the engine-side renderer that judges the edit).
+
+## Under the hood
+
+A layered, file-based design with a quarantined model seam.
+
+- **Constitution:** immutable and never self-editable (`data/constitution/`).
+- **Foundation and Memory:** tiered per-realm Markdown memory (core, recall, archival), write-gated for secrets, provenance, and importance, with a derived SQLite (FTS5) index.
+- **Model seam:** all LLM calls go through one `LLMPort`. Provider SDKs are quarantined in adapters. It is swappable (Claude today; a local model is a config change).
+- **Kernel and control plane:** the ledger, killswitch, budget, governed port, promotion gate, context-isolated auditor, single-writer lock, credential lifecycle, and outbox.
+- **Skills:** self-authored `SKILL.md` capabilities, promoted only through the gate.
+- **Tools and panel:** a governed, kernel-controlled tool loop the model uses in conversation, plus the loopback control panel.
+
+Two concerns are kept strictly apart, and this is what makes Janus shareable:
+
+- **`engine/`** is the TypeScript source, tests, and generic seed templates. It is the only thing meant to ship.
+- **`data/`** is your runtime state: your constitution copy, memories, credential metadata, outbox, and ledger. It is gitignored. Your secrets live in the OS Keychain, never here.
+
+## How we know it is safe
+
+Janus has a written, verifiable definition of "done": seven gates covering capability completeness, a safety envelope proven by live tests, a self-build loop proven in both directions, goal-alignment under adversarial pressure, onboarding and daily use, a drilled rollback, and a clean soak period plus the owner's ratification. Janus is not "born" until every gate produces its named, reproducible evidence. The never-downgrade eval harness and the adversarial promotion gate are the mechanisms that make that certainty mechanical rather than a feeling.
+
+## Build and test
+
+```bash
+npm test                              # all tests
+npm run build                         # compile TypeScript
+npm run janus -- eval                 # the deterministic never-downgrade gate
+cd engine && npm run test:coverage    # coverage report
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The non-negotiables in `data/constitution/` (and their generic seeds in `engine/seed/`) are the design contract. Changes that weaken the realm wall, the immutable constitution, the never-downgrade gate, or secrets-only-in-the-keychain will not be accepted.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

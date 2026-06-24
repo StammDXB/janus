@@ -1,0 +1,38 @@
+{
+  "name": "@janus/engine",
+  "version": "0.1.0",
+  "description": "A local-first, Claude-first personal AI operating system with a hard realm wall and a never-downgrade self-build gate",
+  "license": "MIT",
+  "author": "Lucas Stamm",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stammdxb/janus.git"
+  },
+  "keywords": ["ai", "agent", "personal-ai", "local-first", "claude"],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "janus": "dist/cli/janus.js"
+  },
+  "scripts": {
+    "test": "NODE_OPTIONS=--no-warnings=ExperimentalWarning vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "build": "tsc -p tsconfig.json",
+    "janus": "NODE_OPTIONS=--no-warnings=ExperimentalWarning tsx src/cli/janus.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.185",
+    "commander": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^2.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}

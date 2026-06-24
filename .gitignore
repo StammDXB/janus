@@ -1,0 +1,17 @@
+node_modules/
+dist/
+engine/coverage/
+.env
+.env.*
+data/*
+!data/skills/
+!data/control/
+data/control/*
+!data/control/panel.layout.json
+data/**/secrets/
+data/**/*.secret.*
+.janus-worktrees/
+*.log
+.DS_Store
+**/.DS_Store
+/.superpowers/

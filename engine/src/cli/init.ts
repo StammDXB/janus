@@ -1,0 +1,43 @@
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { seedRoot } from "../config/paths.js";
+import { seedControlConfig } from "../kernel/control/config.js";
+import { seedPanelLayout } from "../kernel/panel/layout.js";
+
+const REALM_DIRS = [
+  "constitution",
+  "foundation/business", "foundation/personal", "foundation/shared",
+  "memory/business/core", "memory/business/recall", "memory/business/archival",
+  "memory/personal/core", "memory/personal/recall", "memory/personal/archival",
+  "memory/shared/core", "memory/shared/recall", "memory/shared/archival",
+  "realms/business", "realms/personal",
+  "control", "control/budget", "control/proposals",
+  "control/credentials/business", "control/credentials/personal",
+  "outbox/business", "outbox/personal",
+  "integrations/business", "integrations/personal",
+  "control/schedule",
+  "skills/business", "skills/personal", "scratch",
+];
+
+export function initData(dataRoot: string): { created: string[]; skipped: string[] } {
+  const created: string[] = [];
+  const skipped: string[] = [];
+
+  for (const dir of REALM_DIRS) {
+    const abs = join(dataRoot, dir);
+    if (!existsSync(abs)) { mkdirSync(abs, { recursive: true }); created.push(dir + "/"); }
+  }
+
+  const seed = seedRoot();
+  for (const name of ["constitution.md", "identity.md", "values.md", "operating-rules.md"]) {
+    const dest = join(dataRoot, "constitution", name);
+    if (existsSync(dest)) { skipped.push(relative(dataRoot, dest)); continue; }
+    cpSync(join(seed, name), dest);
+    created.push(relative(dataRoot, dest));
+  }
+  if (seedControlConfig(dataRoot)) created.push("control/config.json");
+  else skipped.push("control/config.json");
+  if (seedPanelLayout(dataRoot)) created.push("control/panel.layout.json");
+  else skipped.push("control/panel.layout.json");
+  return { created, skipped };
+}

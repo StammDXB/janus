@@ -1,0 +1,89 @@
+import type { LLMPort, Message } from "./model/port.js";
+import type { Realm } from "./realm.js";
+import { resolveRealm } from "./realm.js";
+import { buildSystemPrompt } from "./prompt.js";
+import { runToolLoop } from "./tools/loop.js";
+import { V1_TOOLS } from "./tools/handlers.js";
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+export interface ChatSessionArgs {
+  dataRoot: string;
+  realm: Realm;
+  llm: LLMPort;
+}
+
+export interface SendResult {
+  reply: string;
+  model: string;
+}
+
+// ── ChatSession ────────────────────────────────────────────────────────────
+//
+// Maintains an in-session conversation history. On each send():
+//   1. Rebuilds the system prompt fresh (memory retrieval is turn-scoped).
+//   2. Appends the user message to history.
+//   3. Calls llm.complete({ system, messages: history }).
+//   4. Appends the assistant reply to history.
+//
+// Pure and unit-testable — no Date.now() / new Date() inside;
+// callers must pass `now` as an ISO string.
+
+export class ChatSession {
+  private dataRoot: string;
+  private realm: Realm;
+  private llm: LLMPort;
+  private history: Message[];
+
+  constructor(args: ChatSessionArgs) {
+    this.dataRoot = args.dataRoot;
+    this.realm = args.realm;
+    this.llm = args.llm;
+    this.history = [];
+  }
+
+  getRealm(): Realm {
+    return this.realm;
+  }
+
+  // Validates via resolveRealm — throws if realm is "shared" or unknown.
+  setRealm(realm: string): void {
+    this.realm = resolveRealm(realm);
+  }
+
+  getHistory(): readonly Message[] {
+    return this.history;
+  }
+
+  clearHistory(): void {
+    this.history = [];
+  }
+
+  async send(userText: string, now: string): Promise<SendResult> {
+    const system = buildSystemPrompt(this.dataRoot, this.realm, userText, now);
+    const ctx = { dataRoot: this.dataRoot, realm: this.realm, now };
+
+    const messages: Message[] = [
+      ...this.history,
+      { role: "user", content: userText },
+    ];
+
+    const out = await runToolLoop({
+      llm: this.llm,
+      system,
+      messages,
+      tools: V1_TOOLS,
+      ctx,
+    });
+
+    // Append ONLY the user message + final assistant reply to history.
+    // Intermediate tool round-trips are not stored — they are transient.
+    this.history = [
+      ...this.history,
+      { role: "user", content: userText },
+      { role: "assistant", content: out.text },
+    ];
+
+    return { reply: out.text, model: out.model };
+  }
+}

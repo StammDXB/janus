@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "title": "Janus Control Panel",
+  "panels": [
+    {
+      "type": "killswitch-state",
+      "title": "Killswitch"
+    },
+    {
+      "type": "budget-burn",
+      "title": "Budget (today)"
+    },
+    {
+      "type": "eval-coverage",
+      "title": "Never-downgrade coverage"
+    },
+    {
+      "type": "proposal-inbox",
+      "title": "Proposal inbox"
+    },
+    {
+      "type": "ledger-tail",
+      "title": "Autonomy ledger",
+      "limit": 15
+    }
+  ]
+}

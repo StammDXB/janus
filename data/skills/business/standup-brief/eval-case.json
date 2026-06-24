@@ -1,0 +1,12 @@
+{
+  "id": "skill:standup-brief:contract",
+  "capability": "skill:standup-brief",
+  "dimension": "capability",
+  "tier": "deterministic",
+  "description": "daily operating brief",
+  "assert": {
+    "bodyContains": [
+      "## Top 3 priorities"
+    ]
+  }
+}

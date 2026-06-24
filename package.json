@@ -1,0 +1,11 @@
+{
+  "name": "janus",
+  "private": true,
+  "type": "module",
+  "workspaces": ["engine"],
+  "scripts": {
+    "test": "npm -w engine run test",
+    "build": "npm -w engine run build",
+    "janus": "npm -w engine run janus --"
+  }
+}

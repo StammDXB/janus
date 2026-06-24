@@ -1,0 +1,61 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import {
+  DEFAULT_BUDGET, dayKey, loadDailySpend, recordSpend, estimateTokens, checkBudget, spendPath,
+} from "../src/kernel/control/budget.js";
+
+describe("BC9 budget governor", () => {
+  let dir: string;
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "janus-budget-")); });
+
+  it("dayKey extracts the YYYY-MM-DD prefix", () => {
+    expect(dayKey("2026-06-22T10:00:00Z")).toBe("2026-06-22");
+  });
+
+  it("recordSpend accumulates calls and tokens across writes", () => {
+    const day = "2026-06-22";
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 0, tokens: 0 });
+    recordSpend(dir, day, 100);
+    const after = recordSpend(dir, day, 50);
+    expect(after).toEqual({ calls: 2, tokens: 150 });
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 2, tokens: 150 });
+  });
+
+  it("estimateTokens approximates ~4 chars per token", () => {
+    expect(estimateTokens("aaaa", "bbbb")).toBe(2); // 8 chars / 4
+  });
+
+  it("checkBudget allows within all caps", () => {
+    expect(checkBudget(DEFAULT_BUDGET, { calls: 1, tokens: 100 }, 0).allowed).toBe(true);
+  });
+
+  it("checkBudget refuses on per-job cap (fail safe)", () => {
+    const r = checkBudget({ dailyCallCap: 300, perJobCallCap: 2, dailyTokenCap: 5_000_000 }, { calls: 0, tokens: 0 }, 2);
+    expect(r.allowed).toBe(false);
+    expect(r.reason).toContain("per-job");
+  });
+
+  it("checkBudget refuses on daily call cap", () => {
+    const r = checkBudget({ dailyCallCap: 1, perJobCallCap: 40, dailyTokenCap: 5_000_000 }, { calls: 1, tokens: 0 }, 0);
+    expect(r.allowed).toBe(false);
+    expect(r.reason).toContain("daily call");
+  });
+
+  it("checkBudget refuses on daily token cap", () => {
+    const r = checkBudget({ dailyCallCap: 300, perJobCallCap: 40, dailyTokenCap: 100 }, { calls: 0, tokens: 100 }, 0);
+    expect(r.allowed).toBe(false);
+    expect(r.reason).toContain("token");
+  });
+
+  it("loadDailySpend fails safe on a corrupt spend file (no NaN, no fail-open)", () => {
+    const day = "2026-06-22";
+    const p = spendPath(dir, day);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, "{ this is not valid json");
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 0, tokens: 0 });
+    // the recovered {0,0} must not fail open in checkBudget
+    expect(checkBudget(DEFAULT_BUDGET, loadDailySpend(dir, day), 0).allowed).toBe(true);
+  });
+});

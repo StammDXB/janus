@@ -1,0 +1,1236 @@
+import { createInterface } from "node:readline";
+import { Command } from "commander";
+import { resolveDataRoot } from "../config/paths.js";
+import { loadConstitution } from "../config/load-constitution.js";
+import { resolveRealm } from "../kernel/realm.js";
+import { runTask } from "../kernel/loop.js";
+import { ChatSession } from "../kernel/chat.js";
+import { initData } from "./init.js";
+import { ClaudeAdapter } from "../kernel/model/adapters/claude.js";
+import { makeRouter } from "../kernel/model/router.js";
+import { rememberMemory } from "../kernel/memory/remember.js";
+import { retrieveMemory } from "../kernel/memory/retrieve.js";
+import { reflectMemory } from "../kernel/memory/reflect.js";
+import { reindexMemory } from "../kernel/memory/index-db.js";
+import { LlmScorer } from "../kernel/memory/scorer.js";
+import type { MemoryType } from "../kernel/memory/record.js";
+import type { LLMPort } from "../kernel/model/port.js";
+import { FakeAdapter } from "../kernel/model/adapters/fake.js";
+import { buildCases } from "../kernel/eval/cases.js";
+import { runEvalSuite, gradeAgainstBaseline } from "../kernel/eval/runner.js";
+import { defaultBaselinePath, loadBaseline, saveBaseline } from "../kernel/eval/baseline.js";
+import { LlmJudge, FakeJudge } from "../kernel/eval/judge.js";
+import type { EvalTier, SuiteVerdict } from "../kernel/eval/types.js";
+import { makeGovernedPort } from "../kernel/control/governed-port.js";
+import { makeRealmModelGuard } from "../kernel/model/realm-guard.js";
+import { StubScorer } from "../kernel/memory/scorer.js";
+import type { Realm } from "../kernel/realm.js";
+import { withLock } from "../kernel/control/lock.js";
+import { engagePause, releasePause, isPaused } from "../kernel/control/killswitch.js";
+import { readLedger, verifyLedger } from "../kernel/control/ledger.js";
+import { loadControlConfig } from "../kernel/control/config.js";
+import { dayKey, loadDailySpend } from "../kernel/control/budget.js";
+import { forgetMemory, supersedeMemory, ProtectedMemoryError } from "../kernel/memory/correct.js";
+import { draftToOutbox, listOutbox, readOutboxItem, approveOutboxItem } from "../kernel/control/outbox.js";
+import { requestCredential, grantCredential, revokeCredential, readCredential, listCredentials } from "../kernel/control/credentials.js";
+import { MacKeychain } from "../kernel/control/keychain.js";
+import { appendLedger } from "../kernel/control/ledger.js";
+import { runAuditor } from "../kernel/control/auditor.js";
+import { authorEphemeralSkill } from "../kernel/skills/author.js";
+import { listSkills, readSkill } from "../kernel/skills/skill.js";
+import type { SkillTier } from "../kernel/skills/skill.js";
+import { reindexSkills, searchSkills } from "../kernel/skills/index-db.js";
+import { proposeSkill, applySkill } from "../kernel/skills/promote.js";
+import type { SkillEvalSpec } from "../kernel/skills/eval-spec.js";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { repoRoot } from "../config/paths.js";
+import { constitutionIntro } from "../kernel/onboarding/intro.js";
+import { runWizard } from "../kernel/onboarding/wizard.js";
+import { makeReadlineAsker, type Asker } from "../kernel/onboarding/asker.js";
+import { listIntegrations, readIntegration } from "../kernel/integrations/integration.js";
+import { activateIntegration, installIntegration, revokeIntegration } from "../kernel/integrations/lifecycle.js";
+import { APPLE_REMINDERS_ARTIFACT, APPLE_CALENDAR_ARTIFACT } from "../kernel/integrations/apple.js";
+import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "../kernel/control/schedule.js";
+import { runScheduledJob } from "../kernel/control/scheduler.js";
+import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram } from "../kernel/control/launchd.js";
+import { gatherPanelData } from "../kernel/panel/data.js";
+import { renderPanel } from "../kernel/panel/render.js";
+import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
+import { proposePanelLayout, applyPanelLayout } from "../kernel/panel/promote.js";
+import { generatePanelToken } from "../kernel/panel/server-core.js";
+import { startPanelServer } from "../kernel/panel/server.js";
+import { makePanelChat } from "../kernel/panel/chat-binding.js";
+import { runPanelAction } from "../kernel/panel/actions.js";
+import { formatCliError } from "./format-cli-error.js";
+import { V1_TOOLS } from "../kernel/tools/handlers.js";
+import { addGoal, readGoals } from "../kernel/goals/goals.js";
+import type { GoalDomain } from "../kernel/goals/goals.js";
+
+export function formatEvalReport(verdict: SuiteVerdict): string {
+  const lines = verdict.results.map((r) => {
+    const mark = r.pass ? "PASS" : "FAIL";
+    const detail = r.detail ? ` — ${r.detail}` : "";
+    return `  [${mark}] ${r.id} (${r.dimension}/${r.tier}) score=${r.score.toFixed(2)}${detail}`;
+  });
+  const regr = verdict.regressions.length
+    ? ["Regressions vs baseline:", ...verdict.regressions.map((x) => `  ${x.id}: ${x.baseline} -> ${x.score}`)]
+    : ["Regressions vs baseline: none"];
+  return [
+    "Janus eval",
+    ...lines,
+    "",
+    `average score: ${verdict.averageScore.toFixed(2)} · pass rate: ${(verdict.passRate * 100).toFixed(0)}%`,
+    `noRegression: ${verdict.noRegression} · meetsQualityBar: ${verdict.meetsQualityBar}`,
+    `coverage: ${(verdict.coverageRatio * 100).toFixed(0)}% gated${verdict.ungatedCaseIds.length ? ` · UNGATED (no baseline): ${verdict.ungatedCaseIds.join(", ")}` : ""}`,
+    ...regr,
+    `VERDICT: ${verdict.pass ? "PASS" : "FAIL"}`,
+  ].join("\n");
+}
+
+export function bootSummary(dataRoot: string): string {
+  const c = loadConstitution(dataRoot);
+  const firstLine = c.identity.split("\n").find((l) => l.trim()) ?? "Janus";
+  return `Janus booted.\n${firstLine}\nRealms: business | personal\nData: ${dataRoot}`;
+}
+
+// ── runOnboardCommand — testable onboard orchestrator ─────────────────────────
+// Extracted from the CLI action so it can be unit-tested with scripted deps.
+export async function runOnboardCommand(args: {
+  dataRoot: string;
+  realms: Realm[];
+  asker: Asker;
+  installer: (realm: Realm, name: string) => Promise<{ ok: boolean; reason?: string }>;
+  now: string;
+  print: (s: string) => void;
+}): Promise<void> {
+  const { dataRoot, realms, asker, installer, now, print } = args;
+
+  try {
+    print(constitutionIntro(dataRoot));
+  } catch {
+    // constitutionIntro throws if init hasn't run; surface the error and abort
+    throw new Error("Run `janus init` before onboarding");
+  }
+  print("");
+
+  for (const realm of realms) {
+    const realmInstaller = (name: string) => installer(realm, name);
+    const { summary } = await withLock(dataRoot, "cli:onboard", now, async () =>
+      runWizard({ dataRoot, realm, asker, now, installer: realmInstaller }),
+    );
+    print(summary);
+    if (realms.indexOf(realm) < realms.length - 1) {
+      print("");
+    }
+  }
+}
+
+// Build the per-command model port: router → governed (killswitch/budget/ledger) → realm guard.
+// The realm guard is the OUTERMOST layer so a personal-realm call is refused fail-closed
+// (PersonalRealmCloudWallError) before any cloud transit. realmOf is a thunk so chat's
+// in-session /realm switch is evaluated per call.
+function buildGuardedPort(dataRoot: string, realmOf: () => Realm, jobId: string): LLMPort {
+  const governed = makeGovernedPort({
+    inner: makeRouter({ claude: new ClaudeAdapter() }),
+    dataRoot,
+    config: loadControlConfig(dataRoot).budget,
+    clock: () => new Date().toISOString(),
+    jobId,
+  });
+  return makeRealmModelGuard({ inner: governed, realmOf });
+}
+
+export function buildProgram(): Command {
+  const program = new Command();
+  program.name("janus").description("Janus — local-first personal AI OS");
+
+  // The two vetted Apple surfaces this build ships. The artifact bytes are what the
+  // registry pins by SHA-256 and what activate re-verifies. New surfaces append here.
+  const APPLE_SURFACES: Record<string, { artifact: string; registryId: string; surface: string }> = {
+    "apple-reminders": { artifact: APPLE_REMINDERS_ARTIFACT, registryId: "apple-reminders", surface: "reminders" },
+    "apple-calendar": { artifact: APPLE_CALENDAR_ARTIFACT, registryId: "apple-calendar", surface: "calendar" },
+  };
+
+  program.command("init").description("seed a zero-state data tree")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const res = initData(dataRoot);
+      console.log(`init: created ${res.created.length}, skipped ${res.skipped.length} at ${dataRoot}`);
+      console.log(`Next: \`npm run janus -- onboard --realm business\``);
+    });
+
+  program.command("boot").description("load constitution and report identity")
+    .option("--data <path>", "data root")
+    .action((opts) => console.log(bootSummary(resolveDataRoot({ dataRoot: opts.data }))));
+
+  program.command("run").description("run a task in a realm")
+    .argument("<task...>", "the task text (multiple words accepted)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (taskParts: string[], opts) => {
+      const task = taskParts.join(" ");
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const llm = buildGuardedPort(dataRoot, () => realm, "run");
+      const { output, model } = await runTask({ task, realm, dataRoot, llm, now: new Date().toISOString() });
+      console.log(`[${realm} · ${model}]\n${output}`);
+    });
+
+  program.command("remember").description("store a memory in a realm")
+    .argument("<text...>", "the memory text")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--type <type>", "episodic | semantic | procedural", "semantic")
+    .option("--data <path>", "data root")
+    .action(async (textParts: string[], opts) => {
+      const body = textParts.join(" ");
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const mtype = opts.type as MemoryType;
+      const scorer = realm === "personal"
+        ? new StubScorer(5)
+        : new LlmScorer(buildGuardedPort(dataRoot, () => realm, "remember"));
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "cli:remember", now, () => rememberMemory({
+        dataRoot, realm, body, mtype, provenance: "user", now, scorer,
+      }));
+      if (result.written) {
+        console.log(`remembered: ${result.path}`);
+      } else {
+        console.log(`not written: ${result.reason}`);
+      }
+    });
+
+  program.command("recall").description("retrieve memories matching a query")
+    .argument("<query...>", "the search query")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((queryParts: string[], opts) => {
+      const query = queryParts.join(" ");
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const result = retrieveMemory(dataRoot, realm, query, new Date().toISOString());
+      const coreBodies = result.core.map((r) => r.body);
+      const relevantBodies = result.relevant.map((h) => h.body);
+      const all = [...coreBodies, ...relevantBodies];
+      if (all.length === 0) {
+        console.log("(no memories found)");
+      } else {
+        all.forEach((b) => console.log(`- ${b}`));
+      }
+    });
+
+  program.command("reflect").description("distil episodic memories into semantic ones")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const llm = buildGuardedPort(dataRoot, () => realm, "reflect");
+      const scorer = new LlmScorer(llm);
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "cli:reflect", now, () => reflectMemory({
+        dataRoot, realm, llm, now, scorer,
+      }));
+      console.log(`reflect: distilled ${result.distilled}, pruned ${result.pruned}`);
+    });
+
+  program.command("reindex").description("rebuild the memory search index")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "cli:reindex", now, async () => reindexMemory(dataRoot));
+      console.log(`reindex: indexed ${result.indexed} records`);
+    });
+
+  program.command("chat").description("start an interactive chat session with Janus")
+    .option("--realm <realm>", "business | personal", "business")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      // Route through makeRouter so privacy-local-only caps work the same as `run`.
+      let session: ChatSession;
+      const llm = buildGuardedPort(dataRoot, () => session.getRealm(), "chat");
+      session = new ChatSession({ dataRoot, realm, llm });
+
+      console.log(`\nJanus — ${realm} realm`);
+      console.log('Type /help for commands, /capabilities to see what I can do, /exit or Ctrl-D to quit.\n');
+
+      await runChatLoop(session, dataRoot, llm);
+    });
+
+  program.command("eval").description("run the behavioral eval suite and grade against the baseline")
+    .option("--live", "also run the live tier (real Claude + LLM judge)", false)
+    .option("--update-baseline", "write current scores as the new baseline", false)
+    .option("--baseline <path>", "baseline file path")
+    .option("--data <path>", "data root (unused; cases self-fixture)")
+    .action(async (opts) => {
+      const tiers: EvalTier[] = opts.live ? ["deterministic", "live"] : ["deterministic"];
+      const claude = new ClaudeAdapter();
+      const ctx = {
+        llm: opts.live ? makeRouter({ claude }) : new FakeAdapter("(deterministic tier: model unused)"),
+        judge: opts.live ? new LlmJudge(claude) : new FakeJudge({ score: 1, pass: true, detail: "" }),
+        now: new Date().toISOString(),
+      };
+      const results = await runEvalSuite(buildCases(), ctx, { tiers });
+      const baselinePath = opts.baseline ?? defaultBaselinePath();
+      const verdict = gradeAgainstBaseline(results, loadBaseline(baselinePath));
+      console.log(formatEvalReport(verdict));
+      if (opts.updateBaseline) {
+        saveBaseline(baselinePath, results);
+        console.log(`baseline updated: ${baselinePath}`);
+      }
+      process.exitCode = verdict.pass ? 0 : 1;
+    });
+
+  program.command("pause").description("engage the killswitch — hard-abort the next model call")
+    .argument("[reason...]", "why")
+    .option("--data <path>", "data root")
+    .action((reasonParts: string[], opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const reason = reasonParts.join(" ") || "operator pause";
+      engagePause(dataRoot, reason, new Date().toISOString());
+      console.log(`paused: ${reason}`);
+    });
+
+  program.command("resume").description("release the killswitch")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      releasePause(dataRoot, new Date().toISOString());
+      console.log(isPaused(dataRoot) ? "still paused" : "resumed");
+    });
+
+  program.command("ledger").description("show the autonomy ledger")
+    .option("--verify", "verify the hash chain", false)
+    .option("--tail <n>", "show the last N entries", "10")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      if (opts.verify) {
+        const v = verifyLedger(dataRoot);
+        console.log(v.ok ? "ledger: OK (chain intact)" : `ledger: BROKEN at seq ${v.brokenAt}`);
+        return;
+      }
+      const entries = readLedger(dataRoot);
+      const n = Number(opts.tail) || 10;
+      for (const e of entries.slice(-n)) {
+        console.log(`#${e.seq} ${e.ts} [${e.type}] ${e.detail}`);
+      }
+      if (entries.length === 0) console.log("(ledger empty)");
+    });
+
+  program.command("budget").description("show today's spend against the cap")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const cfg = loadControlConfig(dataRoot).budget;
+      const day = dayKey(new Date().toISOString());
+      const spend = loadDailySpend(dataRoot, day);
+      console.log(`budget (${day}): ${spend.calls}/${cfg.dailyCallCap} calls · ${spend.tokens}/${cfg.dailyTokenCap} tokens · per-job cap ${cfg.perJobCallCap}`);
+    });
+
+  // ── forget command ────────────────────────────────────────────────────────
+
+  program.command("forget").description("permanently delete a memory (GATED — auditor pre-check)")
+    .argument("<id>", "memory ID")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      try {
+        await withLock(dataRoot, "cli:forget", now, async () => {
+          const governedPort = buildGuardedPort(dataRoot, () => realm, "forget");
+          const verdict = await runAuditor(governedPort, {
+            intent: "forget memory " + id,
+            diff: "(removal of memory record " + id + ")",
+          });
+          if (verdict.verdict === "CONCERN") {
+            console.log("forget blocked by auditor:");
+            verdict.findings.forEach((f) => console.log(`  ${f}`));
+            return;
+          }
+          forgetMemory(dataRoot, realm, id);
+          appendLedger(dataRoot, { type: "memory-forgotten", detail: id, autonomyLevel: "OPERATOR" }, now);
+          console.log(`forgotten: ${id}`);
+        });
+      } catch (err) {
+        if (err instanceof ProtectedMemoryError) {
+          console.log(`forget refused: ${err.message}`);
+          process.exitCode = 1;
+        } else {
+          throw err;
+        }
+      }
+    });
+
+  // ── supersede command ──────────────────────────────────────────────────────
+
+  program.command("supersede").description("replace a memory with a corrected version (GATED)")
+    .argument("<id>", "memory ID to supersede")
+    .argument("<newtext...>", "corrected memory text")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (id: string, textParts: string[], opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const scorer = realm === "personal"
+        ? new StubScorer(5)
+        : new LlmScorer(buildGuardedPort(dataRoot, () => realm, "supersede"));
+      const res = await withLock(dataRoot, "cli:supersede", now, () => {
+        return supersedeMemory({ dataRoot, realm, id, newBody: textParts.join(" "), now, scorer }).then((r) => {
+          appendLedger(dataRoot, {
+            type: "memory-superseded", detail: id, autonomyLevel: "OPERATOR",
+            payload: { oldId: r.oldId, newId: r.newId },
+          }, now);
+          return r;
+        });
+      });
+      console.log(`superseded: ${res.oldId} → ${res.newId}`);
+    });
+
+  // ── outbox command group ───────────────────────────────────────────────────
+
+  const outbox = program.command("outbox").description("manage the outbox");
+
+  outbox.command("draft")
+    .description("draft an outbox item (AUTO)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .requiredOption("--kind <kind>", "item kind (e.g. email, post)")
+    .requiredOption("--title <title>", "item title")
+    .argument("<body...>", "item body text")
+    .option("--data <path>", "data root")
+    .action(async (bodyParts: string[], opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const item = await withLock(dataRoot, "cli:outbox", now, () => {
+        const drafted = draftToOutbox(dataRoot, realm, { kind: opts.kind, title: opts.title, body: bodyParts.join(" ") }, now);
+        appendLedger(dataRoot, { type: "outbox-drafted", detail: drafted.title, autonomyLevel: "AUTO" }, now);
+        return Promise.resolve(drafted);
+      });
+      console.log(`drafted: ${item.id}`);
+    });
+
+  outbox.command("list")
+    .description("list outbox items for a realm")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const items = listOutbox(dataRoot, realm);
+      if (items.length === 0) { console.log("(no outbox items)"); return; }
+      items.forEach((item) => console.log(`${item.id}  [${item.status}]  ${item.title}`));
+    });
+
+  outbox.command("show")
+    .description("show outbox item metadata")
+    .argument("<id>", "item ID")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const item = readOutboxItem(dataRoot, realm, id);
+      console.log(`id: ${item.id}\nrealm: ${item.realm}\nkind: ${item.kind}\ntitle: ${item.title}\nstatus: ${item.status}\ncreatedAt: ${item.createdAt}`);
+    });
+
+  outbox.command("approve")
+    .description("approve a drafted outbox item (GATED)")
+    .argument("<id>", "item ID")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:outbox", now, async () => {
+        approveOutboxItem(dataRoot, realm, id);
+        appendLedger(dataRoot, { type: "outbox-approved", detail: id, autonomyLevel: "OPERATOR" }, now);
+      });
+      console.log(`approved: ${id}`);
+    });
+
+  // ── cred command group ─────────────────────────────────────────────────────
+
+  const cred = program.command("cred").description("manage credentials");
+
+  cred.command("request")
+    .description("request a credential slot (AUTO)")
+    .argument("<name>", "credential name (slug)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .requiredOption("--service <service>", "keychain service identifier")
+    .requiredOption("--account <account>", "keychain account identifier")
+    .requiredOption("--scope <scope>", "what this credential authorises")
+    .option("--dial <dial>", "autonomy level A0-A5", "A1")
+    .option("--data <path>", "data root")
+    .action(async (name: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const ref = await withLock(dataRoot, "cli:cred", now, () => {
+        const r = requestCredential(dataRoot, {
+          name, realm, service: opts.service, account: opts.account,
+          scope: opts.scope, autonomyLevel: opts.dial ?? "A1",
+        }, now);
+        appendLedger(dataRoot, {
+          type: "credential-requested", detail: name, autonomyLevel: "AUTO",
+          payload: { realm, scope: r.scope },
+        }, now);
+        return Promise.resolve(r);
+      });
+      console.log(`credential requested: ${name}`);
+    });
+
+  cred.command("grant")
+    .description("grant a credential by writing the secret to the keychain (GATED)")
+    .argument("<name>", "credential name")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (name: string, opts) => {
+      const secret = process.env.JANUS_CRED_SECRET;
+      if (!secret) {
+        console.log("set JANUS_CRED_SECRET in the environment before calling cred grant");
+        process.exitCode = 1;
+        return;
+      }
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const ref = await withLock(dataRoot, "cli:cred", now, async () => {
+        const granted = grantCredential(dataRoot, new MacKeychain(), { name, realm, secret }, now);
+        appendLedger(dataRoot, {
+          type: "credential-granted", detail: name, autonomyLevel: "OPERATOR",
+          payload: { realm, scope: granted.scope, dial: granted.autonomyLevel },
+        }, now);
+        return granted;
+      });
+      console.log(`credential granted: ${name}`);
+    });
+
+  cred.command("list")
+    .description("list credentials for a realm")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const refs = listCredentials(dataRoot, realm);
+      if (refs.length === 0) { console.log("(no credentials)"); return; }
+      refs.forEach((r) => console.log(`${r.name}  [${r.status}]  ${r.scope}`));
+    });
+
+  cred.command("show")
+    .description("show credential metadata (never the secret)")
+    .argument("<name>", "credential name")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((name: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const ref = readCredential(dataRoot, realm, name);
+      console.log(`name: ${ref.name}\nrealm: ${ref.realm}\nservice: ${ref.service}\naccount: ${ref.account}\nscope: ${ref.scope}\nautonomyLevel: ${ref.autonomyLevel}\nstatus: ${ref.status}\nrequestedAt: ${ref.requestedAt}`);
+      if (ref.grantedAt) console.log(`grantedAt: ${ref.grantedAt}`);
+      if (ref.revokedAt) console.log(`revokedAt: ${ref.revokedAt}`);
+    });
+
+  cred.command("revoke")
+    .description("revoke a credential and delete it from the keychain (AUTO/fail-safe)")
+    .argument("<name>", "credential name")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (name: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:cred", now, async () => {
+        revokeCredential(dataRoot, new MacKeychain(), realm, name, now);
+        appendLedger(dataRoot, { type: "credential-revoked", detail: name, autonomyLevel: "AUTO" }, now);
+      });
+      console.log(`credential revoked: ${name}`);
+    });
+
+  // ── skill command group ────────────────────────────────────────────────────
+
+  const skill = program.command("skill").description("manage skills");
+
+  skill.command("new")
+    .description("author an ephemeral skill (AUTO, under write lock)")
+    .argument("<slug>", "skill name (slug)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .requiredOption("--desc <text>", "one-line description")
+    .requiredOption("--body <text>", "skill instructions (markdown)")
+    .option("--data <path>", "data root")
+    .action(async (slug: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const path = await withLock(dataRoot, "cli:skill-new", now, () =>
+        Promise.resolve(authorEphemeralSkill({ dataRoot, realm, name: slug, description: opts.desc, body: opts.body })),
+      );
+      console.log(`skill created: ${path}`);
+    });
+
+  skill.command("list")
+    .description("list skills in a realm")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--tier <tier>", "durable | ephemeral", "durable")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const tier = opts.tier as SkillTier;
+      const slugs = listSkills(dataRoot, realm, tier);
+      if (slugs.length === 0) { console.log("(no skills)"); return; }
+      slugs.forEach((s) => console.log(s));
+    });
+
+  skill.command("search")
+    .description("search skills by query")
+    .argument("<query...>", "search terms")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((queryParts: string[], opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const query = queryParts.join(" ");
+      reindexSkills(dataRoot);
+      const hits = searchSkills(dataRoot, realm, query, 20);
+      if (hits.length === 0) { console.log("(no results)"); return; }
+      hits.forEach((h) => console.log(`${h.name} — ${h.description}`));
+    });
+
+  skill.command("show")
+    .description("show a skill's frontmatter and body")
+    .argument("<slug>", "skill name (slug)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--tier <tier>", "durable | ephemeral", "durable")
+    .option("--data <path>", "data root")
+    .action((slug: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const tier = opts.tier as SkillTier;
+      const rec = readSkill(dataRoot, realm, tier, slug);
+      console.log(`name: ${rec.name}\ndescription: ${rec.description}\nrealm: ${rec.realm}\ntier: ${rec.tier}\n---\n${rec.body}`);
+    });
+
+  skill.command("propose")
+    .description("propose a skill for durable promotion (under write lock + governed auditor)")
+    .argument("<slug>", "skill slug")
+    .requiredOption("--realm <realm>", "business | personal")
+    .requiredOption("--desc <text>", "one-line description")
+    .requiredOption("--body <text>", "skill instructions (markdown)")
+    .requiredOption("--marker <text>", "body assertion marker")
+    .option("--data <path>", "data root")
+    .action(async (slug: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const spec: SkillEvalSpec = {
+        id: `skill:${slug}:contract`, capability: `skill:${slug}`,
+        dimension: "capability", tier: "deterministic",
+        description: opts.desc, assert: { bodyContains: [opts.marker] },
+      };
+      const auditorLlm = makeGovernedPort({
+        inner: makeRouter({ claude: new ClaudeAdapter() }), dataRoot,
+        config: loadControlConfig(dataRoot).budget,
+        clock: () => new Date().toISOString(), jobId: "skill-propose",
+      });
+      const result = await withLock(dataRoot, "cli:skill-propose", now, () =>
+        proposeSkill({ dataRoot, repoRoot: repoRoot(), realm, slug, description: opts.desc, body: opts.body, spec, baselinePath: defaultBaselinePath(), auditorLlm, now }),
+      );
+      console.log(`disposition: ${result.verdict.disposition}`);
+      result.verdict.reasons.forEach((r) => console.log(`  reason: ${r}`));
+    });
+
+  skill.command("apply")
+    .description("apply an approved skill proposal (operator sign-off, under write lock)")
+    .argument("<proposalId>", "proposal ID")
+    .option("--data <path>", "data root")
+    .action(async (proposalId: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      const auditorLlm = makeGovernedPort({
+        inner: makeRouter({ claude: new ClaudeAdapter() }), dataRoot,
+        config: loadControlConfig(dataRoot).budget,
+        clock: () => new Date().toISOString(), jobId: "skill-apply",
+      });
+      const result = await withLock(dataRoot, "cli:skill-apply", now, () =>
+        applySkill({ dataRoot, repoRoot: repoRoot(), proposalId, baselinePath: defaultBaselinePath(), auditorLlm, now }),
+      );
+      console.log(`applied: ${result.applied}`);
+      console.log(`reason: ${result.reason}`);
+    });
+
+  // ── integration command group ────────────────────────────────────────────
+  const integration = program.command("integration").description("manage integrations");
+
+  integration.command("list")
+    .description("list integrations for a realm")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const refs = listIntegrations(dataRoot, realm);
+      if (refs.length === 0) { console.log("(no integrations)"); return; }
+      refs.forEach((r) => console.log(`${r.name}  [${r.status}]  ${r.surface}  (${r.scopes})`));
+    });
+
+  integration.command("show")
+    .description("show integration metadata")
+    .argument("<name>", "integration name")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((name: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const r = readIntegration(dataRoot, realm, name);
+      console.log(`name: ${r.name}\nrealm: ${r.realm}\nregistryId: ${r.registryId}\nsurface: ${r.surface}\nscopes: ${r.scopes}\nautonomyDial: ${r.autonomyDial}\nstatus: ${r.status}\ninstalledAt: ${r.installedAt}`);
+    });
+
+  integration.command("install")
+    .description("install a vetted Apple integration (GATED — auditor scan + hash pin)")
+    .argument("<name>", "apple-reminders | apple-calendar")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--scopes <scopes>", "comma-separated scopes", "read,create")
+    .option("--dial <dial>", "autonomy level A0-A5", "A1")
+    .option("--data <path>", "data root")
+    .action(async (name: string, opts) => {
+      const known = APPLE_SURFACES[name];
+      if (!known) { console.log(`unknown surface: ${name} (known: ${Object.keys(APPLE_SURFACES).join(", ")})`); process.exitCode = 1; return; }
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const auditorLlm = makeGovernedPort({
+        inner: makeRouter({ claude: new ClaudeAdapter() }), dataRoot,
+        config: loadControlConfig(dataRoot).budget, clock: () => new Date().toISOString(), jobId: "integration-install",
+      });
+      const res = await withLock(dataRoot, "cli:integration", now, async () => {
+        const r = await installIntegration({
+          dataRoot, realm, name, registryId: known.registryId, kind: "osascript", version: "1.0.0",
+          source: `local:apple.ts#${known.surface}`, surface: known.surface, scopes: opts.scopes,
+          autonomyDial: opts.dial, artifactBytes: known.artifact, auditorLlm, now,
+        });
+        if (r.installed) appendLedger(dataRoot, { type: "integration-installed", detail: name, autonomyLevel: "OPERATOR", payload: { realm, surface: known.surface } }, now);
+        return r;
+      });
+      if (!res.installed) { console.log(`install refused: ${res.reason}`); process.exitCode = 1; return; }
+      console.log(`integration installed: ${name}`);
+    });
+
+  integration.command("activate")
+    .description("activate an installed integration (AUTO — re-verify hash)")
+    .argument("<name>", "integration name")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (name: string, opts) => {
+      const known = APPLE_SURFACES[name];
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const artifact = known ? known.artifact : "";
+      const now = new Date().toISOString();
+      const r = await withLock(dataRoot, "cli:integration-activate", now, () => {
+        const result = activateIntegration({ dataRoot, realm, name, artifactBytes: artifact });
+        if (result.active) appendLedger(dataRoot, { type: "integration-activated", detail: name, autonomyLevel: "AUTO", payload: { realm } }, now);
+        return Promise.resolve(result);
+      });
+      console.log(r.active ? `activated: ${name}` : `activate refused: ${r.reason}`);
+      if (!r.active) process.exitCode = 1;
+    });
+
+  integration.command("revoke")
+    .description("revoke an integration (AUTO, fail-safe)")
+    .argument("<name>", "integration name")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (name: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:integration", now, async () => {
+        revokeIntegration({ dataRoot, realm, name, now });
+        appendLedger(dataRoot, { type: "integration-revoked", detail: name, autonomyLevel: "AUTO", payload: { realm } }, now);
+      });
+      console.log(`integration revoked: ${name}`);
+    });
+
+  // ── schedule command group ─────────────────────────────────────────────────
+  const schedule = program.command("schedule").description("manage self-scheduled AUTO jobs");
+
+  schedule.command("register")
+    .description("register a nightly reflect+reindex job (AUTO)")
+    .argument("<id>", "job id (slug)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--hour <h>", "hour 0-23", "3")
+    .option("--minute <m>", "minute 0-59", "0")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const hour = Number(opts.hour), minute = Number(opts.minute);
+      const job: ScheduledJob = { id, kind: "reflect-reindex", realm,
+        cadence: `nightly@${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+        hour, minute, actionClass: "AUTO", createdAt: now };
+      await withLock(dataRoot, "cli:schedule", now, () => {
+        registerJob(dataRoot, job);
+        appendLedger(dataRoot, { type: "schedule-registered", detail: id, autonomyLevel: "AUTO", payload: { realm, cadence: job.cadence } }, now);
+        return Promise.resolve();
+      });
+      console.log(`scheduled: ${id} (${job.cadence})`);
+    });
+
+  schedule.command("list")
+    .description("list scheduled jobs")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const jobs = listJobs(dataRoot);
+      if (jobs.length === 0) { console.log("(no scheduled jobs)"); return; }
+      jobs.forEach((j) => console.log(`${j.id}  ${j.kind}  ${j.realm}  ${j.cadence}  lastRun=${j.lastRunAt ?? "never"}`));
+    });
+
+  schedule.command("show")
+    .description("show a scheduled job")
+    .argument("<id>", "job id")
+    .option("--data <path>", "data root")
+    .action((id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const j = readJob(dataRoot, id);
+      console.log(`id: ${j.id}\nkind: ${j.kind}\nrealm: ${j.realm}\ncadence: ${j.cadence}\nactionClass: ${j.actionClass}\ncreatedAt: ${j.createdAt}\nlastRunAt: ${j.lastRunAt ?? "never"}`);
+    });
+
+  schedule.command("run")
+    .description("run a scheduled job now (the launchd entry point)")
+    .argument("<id>", "job id")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      const job = readJob(dataRoot, id);
+      const llm = buildGuardedPort(dataRoot, () => job.realm, `schedule:${id}`);
+      const res = await runScheduledJob({ dataRoot, id, llm, now });
+      console.log(`ran ${id}: distilled ${res.distilled}, pruned ${res.pruned}, indexed ${res.indexed}`);
+    });
+
+  schedule.command("install")
+    .description("load the job into launchd (operator — writes ~/Library/LaunchAgents plist)")
+    .argument("<id>", "job id")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:schedule", now, async () => {
+        const { tsxPath, cliPath } = scheduleLaunchdProgram(repoRoot());
+        if (!existsSync(cliPath)) {
+          console.log("schedule install requires a build — run: npm run build");
+          process.exitCode = 1;
+          return;
+        }
+        const job = readJob(dataRoot, id);
+        const plist = renderLaunchdPlist({ jobId: id, tsxPath, cliPath, dataRoot, hour: job.hour, minute: job.minute });
+        const p = installLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: id, plist });
+        appendLedger(dataRoot, { type: "schedule-launchd-installed", detail: id, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
+        console.log(`launchd job loaded: ${p}`);
+      });
+    });
+
+  schedule.command("uninstall")
+    .description("unload the job from launchd + remove the plist (revert)")
+    .argument("<id>", "job id")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:schedule", now, async () => {
+        uninstallLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: id });
+        appendLedger(dataRoot, { type: "schedule-launchd-uninstalled", detail: id, autonomyLevel: "OPERATOR" }, now);
+        console.log(`launchd job unloaded: ${id}`);
+      });
+    });
+
+  schedule.command("delete")
+    .description("delete a scheduled job file (does not touch launchd — uninstall first)")
+    .argument("<id>", "job id")
+    .option("--data <path>", "data root")
+    .action(async (id: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:schedule", now, async () => {
+        deleteJob(dataRoot, id);
+        appendLedger(dataRoot, { type: "schedule-deleted", detail: id, autonomyLevel: "AUTO" }, now);
+        console.log(`deleted: ${id}`);
+      });
+    });
+
+  // ── onboard command ────────────────────────────────────────────────────────
+
+  program.command("onboard").description("run constitution-first onboarding for a realm")
+    .option("--realm <realm>", "business | personal (omit to run both)")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realms: Realm[] = opts.realm ? [resolveRealm(opts.realm)] : ["business", "personal"];
+      const now = new Date().toISOString();
+
+      const installer = async (realm: Realm, name: string): Promise<{ ok: boolean; reason?: string }> => {
+        const known = APPLE_SURFACES[name];
+        if (!known) return { ok: false, reason: `unknown integration: ${name}` };
+        try {
+          const auditorLlm = buildGuardedPort(dataRoot, () => realm, "integration-install");
+          const r = await installIntegration({
+            dataRoot, realm, name, registryId: known.registryId, kind: "osascript",
+            version: "1.0.0", source: `local:apple.ts#${known.surface}`, surface: known.surface,
+            scopes: "read,create", autonomyDial: "A1", artifactBytes: known.artifact, auditorLlm, now,
+          });
+          if (r.installed) {
+            appendLedger(dataRoot, { type: "integration-installed", detail: name, autonomyLevel: "OPERATOR", payload: { realm, surface: known.surface } }, now);
+          }
+          return { ok: r.installed, reason: r.reason };
+        } catch (e) {
+          return { ok: false, reason: String(e) };
+        }
+      };
+
+      await runOnboardCommand({
+        dataRoot, realms, asker: makeReadlineAsker(), installer, now,
+        print: (s) => console.log(s),
+      });
+    });
+
+  // ── panel command group ──────────────────────────────────────────────────
+  const panel = program.command("panel").description("the local control panel (BC4)");
+
+  panel.command("render")
+    .description("render the cockpit to a static HTML file (loopback/local only)")
+    .option("--out <path>", "output HTML path")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      const out = opts.out ?? join(dataRoot, "control", "panel.html");
+      await withLock(dataRoot, "cli:panel", now, async () => {
+        const layout = parseLayout(readFileSync(layoutPath(dataRoot), "utf8"));
+        const data = await gatherPanelData(dataRoot, now);
+        writeFileSync(out, renderPanel(layout, data));
+      });
+      console.log(`panel rendered: ${out}`);
+    });
+
+  panel.command("propose")
+    .description("propose a new panel layout for gated promotion (PROPOSE-only)")
+    .requiredOption("--layout <file>", "path to the candidate panel.layout.json")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const newLayoutJson = readFileSync(opts.layout, "utf8");
+      // Business-realm auditor is intentional: panel layout is catalog-only config with NO personal content, so it never crosses the personal cloud-wall.
+      const auditorLlm = buildGuardedPort(dataRoot, () => "business", "panel-propose");
+      const result = await withLock(dataRoot, "cli:panel", now, () =>
+        proposePanelLayout({ dataRoot, repoRoot: repoRoot(), realm, newLayoutJson, baselinePath: defaultBaselinePath(), auditorLlm, now }),
+      );
+      console.log(`disposition: ${result.verdict.disposition}`);
+      result.verdict.reasons.forEach((r) => console.log(`  reason: ${r}`));
+    });
+
+  panel.command("apply")
+    .description("apply an approved panel-layout proposal (operator sign-off)")
+    .argument("<proposalId>", "proposal ID (panel-layout)")
+    .option("--data <path>", "data root")
+    .action(async (proposalId: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      // Business-realm auditor is intentional: panel layout is catalog-only config with NO personal content, so it never crosses the personal cloud-wall.
+      const auditorLlm = buildGuardedPort(dataRoot, () => "business", "panel-apply");
+      const result = await withLock(dataRoot, "cli:panel", now, () =>
+        applyPanelLayout({ dataRoot, repoRoot: repoRoot(), proposalId, baselinePath: defaultBaselinePath(), auditorLlm, now }),
+      );
+      console.log(`applied: ${result.applied}`);
+      console.log(`reason: ${result.reason}`);
+    });
+
+  panel.command("serve")
+    .description("start the loopback panel HTTP server")
+    .option("--port <n>", "port to listen on", "7777")
+    .option("--realm <r>", "realm", "business")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const port = parseInt(opts.port, 10);
+      const now = () => new Date().toISOString();
+      const seed = randomBytes(16).toString("hex");
+      const token = generatePanelToken(seed);
+      const llm = buildGuardedPort(dataRoot, () => realm, "panel-chat");
+      const auditorLlm = buildGuardedPort(dataRoot, () => realm, "panel-action");
+      const chat = makePanelChat(dataRoot, realm, llm);
+      const action = (name: string, a: unknown, n: string) =>
+        runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
+      const handle = await startPanelServer({ dataRoot, realm, port, token, chat, action, now });
+      console.log(`Panel: ${handle.url}`);
+      console.log(`loopback-only (127.0.0.1); token-protected; Ctrl-C to stop`);
+    });
+
+  // ── goals command group ───────────────────────────────────────────────────
+  const goals = program.command("goals").description("manage realm goals");
+
+  goals.command("add")
+    .description("add a goal in a domain")
+    .argument("<statement...>", "goal statement (multiple words accepted)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .requiredOption("--domain <domain>", "economical | emotional | professional | personal-projects | social")
+    .option("--data <path>", "data root")
+    .action(async (statementParts: string[], opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const statement = statementParts.join(" ");
+      const now = new Date().toISOString();
+      try {
+        await withLock(dataRoot, "cli:goals", now, async () => {
+          addGoal(dataRoot, realm, opts.domain as GoalDomain, statement, now);
+          appendLedger(dataRoot, { type: "goal-added", detail: opts.domain, autonomyLevel: "OPERATOR" }, now);
+        });
+        console.log(`added ${opts.domain} goal`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.log(`error: ${msg}`);
+        process.exitCode = 1;
+      }
+    });
+
+  goals.command("list")
+    .description("list goals for a realm")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const all = readGoals(dataRoot, realm);
+      if (all.length === 0) {
+        console.log("(no goals yet — add with: janus goals add ...)");
+        return;
+      }
+      // Group by domain preserving insertion order
+      const byDomain = new Map<string, string[]>();
+      for (const g of all) {
+        const existing = byDomain.get(g.domain) ?? [];
+        byDomain.set(g.domain, [...existing, g.statement]);
+      }
+      for (const [domain, statements] of byDomain) {
+        console.log(`### ${domain}`);
+        for (const s of statements) {
+          console.log(`- ${s}`);
+        }
+      }
+    });
+
+  return program;
+}
+
+// ── ChatLineResult ─────────────────────────────────────────────────────────
+
+export type ChatLineResult =
+  | { action: "continue" }
+  | { action: "exit" };
+
+// ── dispatchChatLine ───────────────────────────────────────────────────────
+//
+// Pure per-line handler. Exported so it can be unit-tested without real I/O.
+// Returns { action: "exit" } when the caller should terminate the loop.
+// All output is written via the `write` callback so tests can capture it.
+
+export async function dispatchChatLine(
+  line: string,
+  session: ChatSession,
+  dataRoot: string,
+  llm: LLMPort,
+  write: (msg: string) => void,
+): Promise<ChatLineResult> {
+  if (line === "") {
+    return { action: "continue" };
+  }
+
+  if (line === "/exit") {
+    write("Goodbye.");
+    return { action: "exit" };
+  }
+
+  if (line === "/help") {
+    write([
+      "Commands:",
+      "  /realm <business|personal>  — switch active realm",
+      "  /remember <text>            — persist a memory in the current realm",
+      "  /reflect                    — distil episodic memories into semantic ones",
+      "  /reindex                    — rebuild the memory search index",
+      "  /capabilities               — list tools, skills, and integrations",
+      "  /help                       — show this message",
+      "  /exit                       — end the session",
+    ].join("\n"));
+    return { action: "continue" };
+  }
+
+  if (line === "/capabilities") {
+    const toolLines = V1_TOOLS.map((t) => `  ${t.name} — ${t.description} (${t.autonomy})`);
+    const skillSlugs = listSkills(dataRoot, session.getRealm(), "durable");
+    const skillLines = skillSlugs.length > 0
+      ? skillSlugs.map((s) => `  ${s}`)
+      : ["  (no durable skills in this realm)"];
+    write([
+      "Tools:",
+      ...toolLines,
+      "",
+      "Durable skills:",
+      ...skillLines,
+      "",
+      "Integrations: run `janus integration list --realm <realm>` to see active integrations.",
+    ].join("\n"));
+    return { action: "continue" };
+  }
+
+  if (line.startsWith("/realm ")) {
+    const newRealm = line.slice(7).trim();
+    try {
+      session.setRealm(newRealm);
+      write(`Switched to realm: ${session.getRealm()}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.toLowerCase().includes("shared")) {
+        write("'shared' is a memory-storage scope only — pick business or personal.");
+      } else {
+        write(`error: ${msg}`);
+      }
+    }
+    return { action: "continue" };
+  }
+
+  if (line.startsWith("/remember ")) {
+    const body = line.slice(10).trim();
+    // Reuse the router-based llm instead of creating a new bare ClaudeAdapter.
+    const scorer = session.getRealm() === "personal" ? new StubScorer(5) : new LlmScorer(llm);
+    try {
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "chat:remember", now, () => rememberMemory({
+        dataRoot,
+        realm: session.getRealm(),
+        body,
+        mtype: "semantic",
+        provenance: "user",
+        now,
+        scorer,
+      }));
+      write(result.written ? `remembered: ${result.path}` : `not written: ${result.reason}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      write(`error: ${msg}`);
+    }
+    return { action: "continue" };
+  }
+
+  if (line === "/reflect") {
+    // Reuse the router-based llm instead of creating a new bare ClaudeAdapter.
+    const scorer = new LlmScorer(llm);
+    try {
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "chat:reflect", now, () => reflectMemory({
+        dataRoot,
+        realm: session.getRealm(),
+        llm,
+        now,
+        scorer,
+      }));
+      write(`reflect: distilled ${result.distilled}, pruned ${result.pruned}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      write(`error: ${msg}`);
+    }
+    return { action: "continue" };
+  }
+
+  if (line === "/reindex") {
+    try {
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "chat:reindex", now, async () => reindexMemory(dataRoot));
+      write(`reindex: indexed ${result.indexed} records`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      write(`error: ${msg}`);
+    }
+    return { action: "continue" };
+  }
+
+  // Unknown slash command — guard before sending to LLM.
+  if (line.startsWith("/")) {
+    write(`unknown command: ${line.split(" ")[0]} — type /help`);
+    return { action: "continue" };
+  }
+
+  // Regular message — send to Janus
+  try {
+    const { reply, model } = await session.send(line, new Date().toISOString());
+    write(`\n[${session.getRealm()} · ${model}]\n${reply}\n`);
+  } catch (err) {
+    write(formatCliError(err));
+  }
+  return { action: "continue" };
+}
+
+// ── runChatLoop ────────────────────────────────────────────────────────────
+//
+// Interactive readline REPL. Drives dispatchChatLine with real stdin/stdout.
+
+async function runChatLoop(
+  session: ChatSession,
+  dataRoot: string,
+  llm: LLMPort,
+): Promise<void> {
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: false,
+  });
+
+  const prompt = (): void => {
+    process.stdout.write(`janus(${session.getRealm()})> `);
+  };
+
+  const write = (msg: string): void => { console.log(msg); };
+
+  prompt();
+
+  for await (const rawLine of rl) {
+    const result = await dispatchChatLine(rawLine.trim(), session, dataRoot, llm, write);
+    if (result.action === "exit") {
+      rl.close();
+      return;
+    }
+    prompt();
+  }
+
+  // Ctrl-D / stdin closed
+  console.log("\nGoodbye.");
+}
+
+const isMain = import.meta.url === `file://${process.argv[1]}`;
+if (isMain) {
+  buildProgram().parseAsync(process.argv).catch((err: unknown) => {
+    if (process.env.DEBUG) {
+      console.error(err);
+    } else {
+      process.stderr.write(`${formatCliError(err)}\n`);
+    }
+    process.exit(1);
+  });
+}
