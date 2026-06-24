@@ -1,58 +1,95 @@
-# Janus
+# 🧠 Janus
 
 **Your own AI. On your machine. Under your rules.**
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![tests](https://img.shields.io/badge/tests-520%20passing-brightgreen.svg)
+![node](https://img.shields.io/badge/node-22.5%2B-339933.svg?logo=node.js&logoColor=white)
+![platform](https://img.shields.io/badge/platform-macOS-000000.svg?logo=apple&logoColor=white)
+![status](https://img.shields.io/badge/status-alpha-orange.svg)
+
 Janus is a local-first, Claude-powered personal AI operating system. It runs your work life and your personal life as two worlds that never bleed into each other, remembers you in plain files you own, uses your real tools to actually get things done, and grows new abilities for itself behind a gate it is physically unable to bypass. Every autonomous move it makes is written to a tamper-evident ledger that you control.
 
-Most AI assistants ask you to trust them. Janus is built so you do not have to.
+Most AI assistants ask you to trust them. Janus is built so you do not have to. 🔒
 
 It is named for the two-faced Roman god of thresholds. The two faces are your `business` and `personal` realms, walled apart. The threshold is the gateway that every single action has to pass through.
 
-> **Status: alpha, in active development.** The engine is solid, tested (500+ passing tests), and safe by construction, but Janus is still growing capability by capability toward a verifiable "birth" bar. Run it on your own machine, read the constitution it ships with, and raise the autonomy dial only as your trust grows.
+> **🚧 Status: alpha, in active development.** The engine is solid, tested (500+ passing tests), and safe by construction, but Janus is still growing capability by capability toward a verifiable "birth" bar. Run it on your own machine, read the constitution it ships with, and raise the autonomy dial only as your trust grows.
 
-## Why Janus is different
+## ⚡ Quick start
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/StammDXB/janus/main/install.sh | bash
+```
+
+That one line checks your prerequisites, clones Janus, builds it, and installs a real `janus` command on your PATH. Then:
+
+```bash
+janus onboard        # set up your profile, goals, and integrations (constitution first)
+janus chat           # talk to him in your terminal
+janus panel serve    # open his live control panel (local only, token protected)
+```
+
+Prefer to read before you run? Download the script first, look it over, then run it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/StammDXB/janus/main/install.sh -o install.sh
+less install.sh && bash install.sh
+```
+
+## 🛡️ Why Janus is different
 
 Plenty of local-first AI agents exist now. What sets Janus apart is the **safety envelope** that most of them skip.
 
-- **A hard wall between your two lives.** `business` and `personal` are separate worlds. A work task cannot read, write, or even see your personal data, and the reverse is true too. The wall is enforced at the memory layer, the file layer, and every write path, with tests that fail the moment it ever leaks.
-- **A constitution it cannot rewrite.** Janus is governed by a short set of non-negotiables: realm separation, your files are the truth, secrets live only in your keychain, draft but never send, bounded autonomy. Janus may propose amendments. Only you can ratify them. The system can never edit its own constitution.
-- **It builds itself, never behind your back.** Janus can author its own skills and wire up its own capabilities. But every durable change has to pass a regression test it can never score below, ship its own new test so that coverage can never quietly rot, clear an independent auditor that the reasoning side cannot influence, and earn your sign-off. The part that asks is never the part that approves.
-- **One switch, and it stops.** Every model call flows through a single chokepoint: a killswitch you hold, then a spend cap that fails safe, then a hash-chained ledger. Hit pause and the next turn aborts cleanly, leaving your files intact.
-- **Your secrets stay yours.** Credentials live only in the macOS Keychain, referenced by name. They never touch a file or a memory record. A gate refuses to write anything that even looks like a secret.
+| What | How it is guaranteed |
+|---|---|
+| 🧱 **A hard wall between your two lives** | `business` and `personal` are separate worlds, enforced at the memory layer, the file layer, and every write path, with tests that fail the moment it ever leaks. |
+| 📜 **A constitution it cannot rewrite** | The constitution files are not a self-editable class, so the gate rejects any self-change that touches them. Janus may propose amendments. Only you ratify them. |
+| 🔁 **It builds itself, never behind your back** | Every durable change must pass a regression test it can never score below, ship its own new test so coverage cannot quietly rot, clear an independent auditor the reasoning side cannot influence, and earn your sign-off. |
+| ⏸️ **One switch, and it stops** | Every model call flows through a single chokepoint: a killswitch you hold, then a spend cap that fails safe, then a hash-chained ledger. Hit pause and the next turn aborts cleanly. |
+| 🔑 **Your secrets stay yours** | Credentials live only in the macOS Keychain, referenced by name. They never touch a file or a memory record. A gate refuses to write anything that even looks like a secret. |
 
 Your files are the source of truth. The search index is derived from them. Delete it and rebuild it from your Markdown at any time.
 
-## What Janus can do
+## 🧰 What Janus can do
 
-- **Talk to you, and act for you.** Chat with Janus in your terminal or in a local panel. In the same conversation he can pull from your memory, run your skills, and read or create Apple Reminders and Calendar events, all of it governed and logged.
-- **Remember you for real.** Tiered, per-realm memory in plain Markdown, with reflection that distils the noise into durable knowledge over time.
-- **Know what you are working toward.** Capture your goals across five life domains (economical, emotional, professional, personal projects, social). Janus keeps them in view.
-- **Run his own house.** A live, local-only control panel: a two-pane home with a cockpit on one side (killswitch, budget, never-downgrade coverage, proposal inbox, autonomy ledger) and a chat with Janus on the other.
-- **Onboard you in minutes.** A guided, multiple-choice setup wizard that captures your profile, your goals, and your integrations, constitution-first.
+- 💬 **Talk to you, and act for you.** Chat with Janus in your terminal or in a local panel. In the same conversation he can pull from your memory, run your skills, and read or create Apple Reminders and Calendar events, all of it governed and logged.
+- 🧠 **Remember you for real.** Tiered, per-realm memory in plain Markdown, with reflection that distils the noise into durable knowledge over time.
+- 🎯 **Know what you are working toward.** Capture your goals across five life domains (economical, emotional, professional, personal projects, social). Janus keeps them in view.
+- 🏠 **Run his own house.** A live, local-only control panel: a two-pane home with a cockpit on one side (killswitch, budget, never-downgrade coverage, proposal inbox, autonomy ledger) and a chat with Janus on the other.
+- 🚀 **Onboard you in minutes.** A guided, multiple-choice setup wizard that captures your profile, your goals, and your integrations, constitution-first.
 
-## How to Start
+## 🚀 How to start
 
 **You will need:**
 
-- **macOS.** Janus uses the Keychain for secrets and launchd for scheduled work.
-- **Node.js 22.5 or newer.** Janus uses the built-in `node:sqlite` module.
-- **The Claude Code CLI, installed and signed in** (`claude --version` should print a version). Janus thinks with Claude through your existing subscription.
-- **git 2.17 or newer.**
+- 🍎 **macOS.** Janus uses the Keychain for secrets and launchd for scheduled work.
+- 🟢 **Node.js 22.5 or newer.** Janus uses the built-in `node:sqlite` module.
+- 🤖 **The Claude Code CLI, installed and signed in** (`claude --version` should print a version). Janus thinks with Claude through your existing subscription.
+- 🌿 **git 2.17 or newer.**
 
-**1. Get it running.** All commands run from the repo root.
+**1. Install.** The one-liner does everything (clone, build, and install the `janus` command):
 
 ```bash
-git clone https://github.com/stammdxb/janus.git
-cd janus
-npm install
-npm run build
+curl -fsSL https://raw.githubusercontent.com/StammDXB/janus/main/install.sh | bash
 ```
 
-**2. Set it up.** Seed a clean state, then let the wizard onboard you.
+By default it installs into `~/janus` and puts the `janus` launcher in `~/.local/bin`. Override the location with `JANUS_HOME=/your/path`. If `~/.local/bin` is not on your PATH yet, the installer prints the exact line to add.
+
+**From source instead?** Clone it and run the same script locally:
 
 ```bash
-npm run janus -- init
-npm run janus -- onboard
+git clone https://github.com/StammDXB/janus.git
+cd janus
+./install.sh
+```
+
+This installs Janus into the clone you just made, not the default `~/janus`.
+
+**2. Set it up.** Let the wizard onboard you.
+
+```bash
+janus onboard
 ```
 
 The wizard walks you through your profile, your goals by domain, and optional integrations, across both realms, constitution-first. (Pass `--realm business` or `--realm personal` to set up just one.)
@@ -60,7 +97,7 @@ The wizard walks you through your profile, your goals by domain, and optional in
 **3. Open his home.** Start the live control panel. It is local only and token-protected.
 
 ```bash
-npm run janus -- panel serve
+janus panel serve
 ```
 
 Open the `http://127.0.0.1:7777/?token=...` URL it prints. You get a live cockpit and a chat pane, side by side.
@@ -68,7 +105,7 @@ Open the `http://127.0.0.1:7777/?token=...` URL it prints. You get a live cockpi
 **4. Or just talk to him in the terminal.**
 
 ```bash
-npm run janus -- chat
+janus chat
 ```
 
 Ask him "what can you do?", tell him to remember something and recall it later, or ask him to set a reminder.
@@ -76,10 +113,16 @@ Ask him "what can you do?", tell him to remember something and recall it later, 
 **Reset to a clean slate at any time:**
 
 ```bash
-rm -rf data && npm run janus -- init
+cd ~/janus && rm -rf data && janus init
 ```
 
-## Command reference
+**Uninstall** (removes the `janus` command; never touches your data):
+
+```bash
+~/janus/uninstall.sh
+```
+
+## 📟 Command reference
 
 **Core**
 - `janus init`: seed a zero-state `data/` tree (constitution, realm folders, control plane). Re-runnable.
@@ -142,7 +185,7 @@ rm -rf data && npm run janus -- init
 - `janus panel render [--out <path>]`: render a static snapshot of the cockpit to HTML at `data/control/panel.html`.
 - `janus panel propose --layout <file> --realm <r>` and `janus panel apply <id>`: Janus re-decorates his own panel through the gate (propose-only; the safe class is `data/` only, so he can never rewrite the engine-side renderer that judges the edit).
 
-## Under the hood
+## 🔍 Under the hood
 
 A layered, file-based design with a quarantined model seam.
 
@@ -158,23 +201,26 @@ Two concerns are kept strictly apart, and this is what makes Janus shareable:
 - **`engine/`** is the TypeScript source, tests, and generic seed templates. It is the only thing meant to ship.
 - **`data/`** is your runtime state: your constitution copy, memories, credential metadata, outbox, and ledger. It is gitignored. Your secrets live in the OS Keychain, never here.
 
-## How we know it is safe
+## ✅ How we know it is safe
 
 Janus has a written, verifiable definition of "done": seven gates covering capability completeness, a safety envelope proven by live tests, a self-build loop proven in both directions, goal-alignment under adversarial pressure, onboarding and daily use, a drilled rollback, and a clean soak period plus the owner's ratification. Janus is not "born" until every gate produces its named, reproducible evidence. The never-downgrade eval harness and the adversarial promotion gate are the mechanisms that make that certainty mechanical rather than a feeling.
 
-## Build and test
+## 🧪 Build and test
+
+For development from a clone (the `janus` command wraps the built CLI; these use the workspace scripts directly):
 
 ```bash
-npm test                              # all tests
+npm install
 npm run build                         # compile TypeScript
+npm test                              # all tests
 npm run janus -- eval                 # the deterministic never-downgrade gate
 cd engine && npm run test:coverage    # coverage report
 ```
 
-## Contributing
+## 🤝 Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The non-negotiables in `data/constitution/` (and their generic seeds in `engine/seed/`) are the design contract. Changes that weaken the realm wall, the immutable constitution, the never-downgrade gate, or secrets-only-in-the-keychain will not be accepted.
 
-## License
+## 📄 License
 
 MIT. See [LICENSE](LICENSE).

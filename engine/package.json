@@ -6,7 +6,7 @@
   "author": "Lucas Stamm",
   "repository": {
     "type": "git",
-    "url": "https://github.com/stammdxb/janus.git"
+    "url": "https://github.com/StammDXB/janus.git"
   },
   "keywords": ["ai", "agent", "personal-ai", "local-first", "claude"],
   "engines": {

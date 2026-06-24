@@ -6,6 +6,7 @@ import { resolveRealm } from "../kernel/realm.js";
 import { runTask } from "../kernel/loop.js";
 import { ChatSession } from "../kernel/chat.js";
 import { initData } from "./init.js";
+import { isEntrypoint } from "./is-entrypoint.js";
 import { ClaudeAdapter } from "../kernel/model/adapters/claude.js";
 import { makeRouter } from "../kernel/model/router.js";
 import { rememberMemory } from "../kernel/memory/remember.js";
@@ -1223,7 +1224,7 @@ async function runChatLoop(
   console.log("\nGoodbye.");
 }
 
-const isMain = import.meta.url === `file://${process.argv[1]}`;
+const isMain = isEntrypoint(import.meta.url, process.argv[1]);
 if (isMain) {
   buildProgram().parseAsync(process.argv).catch((err: unknown) => {
     if (process.env.DEBUG) {
