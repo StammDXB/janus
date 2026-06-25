@@ -5,13 +5,28 @@ import type { Realm } from "../realm.js";
 import type { LLMPort } from "../model/port.js";
 import { withLock } from "../control/lock.js";
 import { appendLedger } from "../control/ledger.js";
-import { engagePause, releasePause } from "../control/killswitch.js";
+import { engagePause, releasePause, KillswitchEngagedError } from "../control/killswitch.js";
+import { BudgetExceededError } from "../control/budget.js";
 import { reflectMemory } from "../memory/reflect.js";
 import { reindexMemory } from "../memory/index-db.js";
 import { LlmScorer } from "../memory/scorer.js";
 import { readProposal } from "../control/proposal.js";
 import { applyPanelLayout } from "./promote.js";
 import { applySkill } from "../skills/promote.js";
+import { recordSurfaced } from "../anticipation/events.js";
+import { recordApprovalOutcome, recordManualOutcome } from "../usermodel/outcome.js";
+import { learnFromFeedback } from "../usermodel/feedback.js";
+
+// ── KNOWN_ACTIONS ─────────────────────────────────────────────────────────
+
+export const KNOWN_ACTIONS = new Set([
+  "pause",
+  "resume",
+  "reflect",
+  "reindex",
+  "approve-proposal",
+  "feedback",
+]);
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -126,24 +141,50 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
           return { ok: result.applied, detail: result.reason };
         }
 
+        case "feedback": {
+          const up = actionArgs["up"] === true;
+          const why = typeof actionArgs["why"] === "string" ? actionArgs["why"] : "";
+          const outboxId = typeof actionArgs["outboxId"] === "string" ? actionArgs["outboxId"] : undefined;
+
+          // Step 1 (FIRST): governed nuance-learning — may throw KillswitchEngagedError /
+          // BudgetExceededError. Run BEFORE any write so a control-plane abort leaves
+          // zero half-recorded state. recordOutcome=false because we record it precisely below.
+          if (why) {
+            await learnFromFeedback({ llm, dataRoot, realm, up, why, context: "", now, recordOutcome: false });
+          }
+
+          // Step 2: record outcome exactly once (after the governed call succeeds).
+          if (up && outboxId) {
+            recordApprovalOutcome(dataRoot, realm, outboxId, now);
+          } else {
+            recordManualOutcome(dataRoot, realm, {
+              ready: up,
+              verdict: up ? "accepted" : (why ? "edited" : "ignored"),
+            }, now);
+          }
+
+          // Step 3: record surfaced engagement and ledger entry.
+          recordSurfaced(dataRoot, { realm, welcome: up }, now);
+
+          appendLedger(dataRoot, {
+            type: "panel-action",
+            detail: `feedback:${up ? "up" : "down"}`,
+            autonomyLevel: "OPERATOR",
+          }, now);
+
+          return { ok: true };
+        }
+
         default:
           // This branch is unreachable due to KNOWN_ACTIONS guard above,
           // but TypeScript exhaustiveness requires it.
           return { ok: false, detail: `unknown action: ${name}` };
       }
     } catch (err) {
+      // Control-plane errors must propagate — never swallow a killswitch or budget trip.
+      if (err instanceof KillswitchEngagedError || err instanceof BudgetExceededError) throw err;
       const message = err instanceof Error ? err.message : String(err);
       return { ok: false, detail: message };
     }
   });
 }
-
-// ── KNOWN_ACTIONS ─────────────────────────────────────────────────────────
-
-const KNOWN_ACTIONS = new Set([
-  "pause",
-  "resume",
-  "reflect",
-  "reindex",
-  "approve-proposal",
-]);

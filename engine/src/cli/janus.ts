@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline";
 import { Command } from "commander";
 import { resolveDataRoot } from "../config/paths.js";
+import { defaultTheme } from "./theme.js";
 import { loadConstitution } from "../config/load-constitution.js";
 import { resolveRealm } from "../kernel/realm.js";
 import { runTask } from "../kernel/loop.js";
@@ -22,6 +23,9 @@ import { runEvalSuite, gradeAgainstBaseline } from "../kernel/eval/runner.js";
 import { defaultBaselinePath, loadBaseline, saveBaseline } from "../kernel/eval/baseline.js";
 import { LlmJudge, FakeJudge } from "../kernel/eval/judge.js";
 import type { EvalTier, SuiteVerdict } from "../kernel/eval/types.js";
+import { buildAnticipationResults } from "../kernel/anticipation/eval-results.js";
+import { computeMetrics } from "../kernel/anticipation/metrics.js";
+import { formatReadinessReport } from "../kernel/anticipation/format.js";
 import { makeGovernedPort } from "../kernel/control/governed-port.js";
 import { makeRealmModelGuard } from "../kernel/model/realm-guard.js";
 import { StubScorer } from "../kernel/memory/scorer.js";
@@ -69,6 +73,14 @@ import { formatCliError } from "./format-cli-error.js";
 import { V1_TOOLS } from "../kernel/tools/handlers.js";
 import { addGoal, readGoals } from "../kernel/goals/goals.js";
 import type { GoalDomain } from "../kernel/goals/goals.js";
+import { runAnticipation } from "../kernel/usermodel/anticipate.js";
+import { predictNeeds } from "../kernel/usermodel/predict.js";
+import { readUserModel } from "../kernel/usermodel/model.js";
+import { recordApprovalOutcome, recordManualOutcome } from "../kernel/usermodel/outcome.js";
+import { learnFromFeedback } from "../kernel/usermodel/feedback.js";
+import { buildBrief } from "../kernel/usermodel/brief.js";
+import type { Brief } from "../kernel/usermodel/brief.js";
+import { recordSurfaced } from "../kernel/anticipation/events.js";
 
 export function formatEvalReport(verdict: SuiteVerdict): string {
   const lines = verdict.results.map((r) => {
@@ -89,6 +101,39 @@ export function formatEvalReport(verdict: SuiteVerdict): string {
     ...regr,
     `VERDICT: ${verdict.pass ? "PASS" : "FAIL"}`,
   ].join("\n");
+}
+
+export function formatBrief(b: Brief): string[] {
+  const lines: string[] = [];
+  lines.push(`Readiness: ${b.readiness === null ? "— (no outcomes yet)" : Math.round(b.readiness * 100) + "%"}`);
+  if (b.items.length === 0) {
+    lines.push("Nothing prepared or anticipated right now.");
+    return lines;
+  }
+  const tray = b.items.filter((i) => i.kind === "tray");
+  const preds = b.items.filter((i) => i.kind === "prediction");
+  if (tray.length > 0) {
+    lines.push("Prepared for you (tray):");
+    for (const item of tray) lines.push(`  - ${item.title}`);
+  }
+  if (preds.length > 0) {
+    lines.push("Anticipated needs:");
+    for (const item of preds) {
+      const conf = item.confidence !== undefined ? ` (conf ${Math.round(item.confidence * 100)}%)` : "";
+      lines.push(`  - ${item.title}${conf}`);
+    }
+  }
+  return lines;
+}
+
+// ── chatStartHint ─────────────────────────────────────────────────────────────
+// Pure helper: returns the dim hint line when the brief has items, else null.
+// Records NO ledger event (silence discipline — the chat start is ambient awareness,
+// not a surfaced event). Extracted so it can be unit-tested without entering the REPL.
+export function chatStartHint(dataRoot: string, realm: import("../kernel/realm.js").Realm, now: string): string | null {
+  const chatBrief = buildBrief(dataRoot, realm, now);
+  if (chatBrief.items.length === 0) return null;
+  return defaultTheme().dim(`I have ${chatBrief.items.length} thing(s) ready/anticipated for you — type /brief or open the panel.`);
 }
 
 export function bootSummary(dataRoot: string): string {
@@ -158,15 +203,29 @@ export function buildProgram(): Command {
   program.command("init").description("seed a zero-state data tree")
     .option("--data <path>", "data root")
     .action((opts) => {
+      const t = defaultTheme();
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const res = initData(dataRoot);
-      console.log(`init: created ${res.created.length}, skipped ${res.skipped.length} at ${dataRoot}`);
-      console.log(`Next: \`npm run janus -- onboard --realm business\``);
+      console.log(`${t.success("✓")} Janus initialized (${res.created.length} created, ${res.skipped.length} already present) at ${dataRoot}`);
+      console.log(`${t.dim("Next:")} ${t.heading("janus onboard")} ${t.dim("to set yourself up.")}`);
     });
 
   program.command("boot").description("load constitution and report identity")
     .option("--data <path>", "data root")
-    .action((opts) => console.log(bootSummary(resolveDataRoot({ dataRoot: opts.data }))));
+    .action((opts) => {
+      const t = defaultTheme();
+      console.log(t.banner());
+      console.log(bootSummary(resolveDataRoot({ dataRoot: opts.data })));
+    });
+
+  program.command("uninstall").description("how to remove Janus (prints the steps; your data is kept)")
+    .action(() => {
+      const t = defaultTheme();
+      const repo = repoRoot();
+      console.log(t.heading("To uninstall Janus:"));
+      console.log(`  ${t.brand(`${repo}/uninstall.sh`)}   ${t.dim("removes the janus command. Your data is kept.")}`);
+      console.log(`  ${t.warn(`rm -rf "${repo}"`)}   ${t.dim("removes everything, including your data (memories, ledger, constitution).")}`);
+    });
 
   program.command("run").description("run a task in a realm")
     .argument("<task...>", "the task text (multiple words accepted)")
@@ -259,8 +318,13 @@ export function buildProgram(): Command {
       const llm = buildGuardedPort(dataRoot, () => session.getRealm(), "chat");
       session = new ChatSession({ dataRoot, realm, llm });
 
-      console.log(`\nJanus — ${realm} realm`);
-      console.log('Type /help for commands, /capabilities to see what I can do, /exit or Ctrl-D to quit.\n');
+      const t = defaultTheme();
+      console.log(t.banner());
+      console.log(t.heading(`You are in your ${realm} realm.`) + " " + t.dim("(business and personal are walled apart)"));
+      console.log(t.dim("Type /help for commands, /capabilities to see what I can do, /exit or Ctrl-D to quit.") + "\n");
+
+      const hint = chatStartHint(dataRoot, realm, new Date().toISOString());
+      if (hint !== null) console.log(hint);
 
       await runChatLoop(session, dataRoot, llm);
     });
@@ -269,8 +333,9 @@ export function buildProgram(): Command {
     .option("--live", "also run the live tier (real Claude + LLM judge)", false)
     .option("--update-baseline", "write current scores as the new baseline", false)
     .option("--baseline <path>", "baseline file path")
-    .option("--data <path>", "data root (unused; cases self-fixture)")
+    .option("--data <path>", "data root (used for the anticipation metrics read from the ledger)")
     .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const tiers: EvalTier[] = opts.live ? ["deterministic", "live"] : ["deterministic"];
       const claude = new ClaudeAdapter();
       const ctx = {
@@ -279,11 +344,13 @@ export function buildProgram(): Command {
         now: new Date().toISOString(),
       };
       const results = await runEvalSuite(buildCases(), ctx, { tiers });
+      const anticipation = buildAnticipationResults(dataRoot, ctx.now);
+      const all = [...results, ...anticipation];
       const baselinePath = opts.baseline ?? defaultBaselinePath();
-      const verdict = gradeAgainstBaseline(results, loadBaseline(baselinePath));
+      const verdict = gradeAgainstBaseline(all, loadBaseline(baselinePath));
       console.log(formatEvalReport(verdict));
       if (opts.updateBaseline) {
-        saveBaseline(baselinePath, results);
+        saveBaseline(baselinePath, all);
         console.log(`baseline updated: ${baselinePath}`);
       }
       process.exitCode = verdict.pass ? 0 : 1;
@@ -334,6 +401,36 @@ export function buildProgram(): Command {
       const day = dayKey(new Date().toISOString());
       const spend = loadDailySpend(dataRoot, day);
       console.log(`budget (${day}): ${spend.calls}/${cfg.dailyCallCap} calls · ${spend.tokens}/${cfg.dailyTokenCap} tokens · per-job cap ${cfg.perJobCallCap}`);
+    });
+
+  program.command("readiness").description("show the rolling anticipation metrics (readiness rate + guardrails)")
+    .option("--window <days>", "rolling window in days", "7")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      const windowDays = Number(opts.window) || 7;
+      const current = computeMetrics(dataRoot, now, { windowDays });
+      const prevNow = new Date(Date.parse(now) - windowDays * 86_400_000).toISOString();
+      const previous = computeMetrics(dataRoot, prevNow, { windowDays });
+      console.log(formatReadinessReport(current, previous));
+      console.log("(to lock this week's gains as the new floor: janus eval --update-baseline)");
+    });
+
+  program.command("brief").description("show what is ready/anticipated right now (answer-first)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const b = buildBrief(dataRoot, realm, now);
+      for (const line of formatBrief(b)) console.log(line);
+      if (b.items.length > 0) {
+        await withLock(dataRoot, "cli:brief", now, async () =>
+          recordSurfaced(dataRoot, { realm, welcome: false }, now)
+        );
+      }
     });
 
   // ── forget command ────────────────────────────────────────────────────────
@@ -454,11 +551,14 @@ export function buildProgram(): Command {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const realm = resolveRealm(opts.realm);
       const now = new Date().toISOString();
+      let pid: string | null = null;
       await withLock(dataRoot, "cli:outbox", now, async () => {
         approveOutboxItem(dataRoot, realm, id);
         appendLedger(dataRoot, { type: "outbox-approved", detail: id, autonomyLevel: "OPERATOR" }, now);
+        pid = recordApprovalOutcome(dataRoot, realm, id, now);
       });
       console.log(`approved: ${id}`);
+      if (pid !== null) console.log(`recorded accepted outcome for ${pid}`);
     });
 
   // ── cred command group ─────────────────────────────────────────────────────
@@ -903,8 +1003,13 @@ export function buildProgram(): Command {
         }
       };
 
+      const theme = defaultTheme();
+      console.log(theme.banner());
+      console.log(`${theme.heading("👋 Welcome. Let's set you up.")} ${theme.dim("It takes about two minutes, and you can change any answer later.")}`);
+      console.log("");
+
       await runOnboardCommand({
-        dataRoot, realms, asker: makeReadlineAsker(), installer, now,
+        dataRoot, realms, asker: makeReadlineAsker(theme), installer, now,
         print: (s) => console.log(s),
       });
     });
@@ -1038,6 +1143,115 @@ export function buildProgram(): Command {
       }
     });
 
+  // ── user-model command group ───────────────────────────────────────────────
+  const userModel = program.command("user-model").description("manage the user model");
+
+  userModel.command("show")
+    .description("show the user model for a realm (no model call)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const m = readUserModel(dataRoot, realm);
+      if (m.entries.length === 0) {
+        console.log("(no user-model entries yet)");
+        return;
+      }
+      // Group by section
+      const bySection = new Map<string, typeof m.entries>();
+      for (const e of m.entries) {
+        const existing = bySection.get(e.section) ?? [];
+        bySection.set(e.section, [...existing, e]);
+      }
+      for (const [section, entries] of bySection) {
+        console.log(`### ${section}`);
+        for (const e of entries) {
+          console.log(`- [${e.id}|conf=${e.confidence.toFixed(2)}|h=${e.hits}/m=${e.misses}] ${e.text}`);
+        }
+      }
+    });
+
+  // ── predict command ────────────────────────────────────────────────────────
+  program.command("predict")
+    .description("predict Lucas's next needs (governed, business realm only)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const llm = buildGuardedPort(dataRoot, () => realm, "predict");
+      const now = new Date().toISOString();
+      const needs = await withLock(dataRoot, "cli:predict", now, () =>
+        predictNeeds({ llm, dataRoot, realm, now }),
+      );
+      if (needs.length === 0) {
+        console.log("(no needs predicted)");
+        return;
+      }
+      needs.forEach((n, i) => {
+        console.log(`${i + 1}. [${n.kind}|conf=${n.confidence.toFixed(2)}] ${n.need}`);
+      });
+    });
+
+  // ── anticipate command ─────────────────────────────────────────────────────
+  program.command("anticipate")
+    .description("run the full anticipation loop (update model → predict → prepare top need)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const llm = buildGuardedPort(dataRoot, () => realm, "anticipate");
+      const now = new Date().toISOString();
+      const result = await withLock(dataRoot, "cli:anticipate", now, () =>
+        runAnticipation({ llm, dataRoot, realm, now }),
+      );
+      console.log(`predicted: ${result.predicted}`);
+      if (result.preparedOutboxId) {
+        console.log(`prepared: ${result.preparedOutboxId} (outbox draft — run: janus outbox list --realm ${realm})`);
+      } else {
+        console.log("prepared: nothing (no needs predicted or all skipped)");
+      }
+    });
+
+  // ── outcome command ────────────────────────────────────────────────────────
+  program.command("outcome")
+    .description("record a manual anticipation outcome (accepted | edited | ignored)")
+    .requiredOption("--realm <realm>", "business | personal")
+    .option("--data <path>", "data root")
+    .option("--prediction <id>", "prediction ID to link (omit for un-anticipated misses)")
+    .option("--verdict <verdict>", "accepted | edited | ignored (default: accepted, or ignored if --missed)")
+    .option("--missed", "mark the need as not-ready (sets ready=false)", false)
+    .option("--lead-ms <n>", "lead time in milliseconds")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const realm = resolveRealm(opts.realm);
+      const now = new Date().toISOString();
+      const ready = !opts.missed;
+      const verdict = opts.missed
+        ? "ignored"
+        : ((opts.verdict ?? "accepted") as "accepted" | "edited" | "ignored");
+      if (opts.leadMs !== undefined && Number.isNaN(Number(opts.leadMs))) {
+        throw new Error("--lead-ms must be a number");
+      }
+      await withLock(dataRoot, "cli:outcome", now, async () => {
+        recordManualOutcome(
+          dataRoot,
+          realm,
+          {
+            predictionId: opts.prediction,
+            ready,
+            verdict,
+            leadMs: opts.leadMs !== undefined ? Number(opts.leadMs) : undefined,
+          },
+          now,
+        );
+      });
+      const link = opts.prediction ? ` for ${opts.prediction}` : "";
+      console.log(`outcome recorded: ${verdict} (ready=${ready})${link}`);
+    });
+
   return program;
 }
 
@@ -1077,6 +1291,8 @@ export async function dispatchChatLine(
       "  /reflect                    — distil episodic memories into semantic ones",
       "  /reindex                    — rebuild the memory search index",
       "  /capabilities               — list tools, skills, and integrations",
+      "  /brief                      — show what is ready/anticipated for you right now",
+      "  /feedback up|down [why]     — record feedback on the last prepared item + teach nuance",
       "  /help                       — show this message",
       "  /exit                       — end the session",
     ].join("\n"));
@@ -1168,6 +1384,43 @@ export async function dispatchChatLine(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       write(`error: ${msg}`);
+    }
+    return { action: "continue" };
+  }
+
+  if (line.startsWith("/feedback ") || line === "/feedback") {
+    const rest = line.startsWith("/feedback ") ? line.slice("/feedback ".length) : "";
+    const [upToken, ...whyParts] = rest.trim().split(/\s+/);
+    const up = upToken === "up" || upToken === "+" || upToken === "👍";
+    const why = whyParts.join(" ");
+    const context = session.getHistory()
+      .slice(-4)
+      .map((m) => `${m.role}: ${m.content}`)
+      .join("\n");
+    const now = new Date().toISOString();
+    try {
+      const r = await withLock(dataRoot, "chat:feedback", now, () =>
+        learnFromFeedback({ llm, dataRoot, realm: session.getRealm(), up, why, context, now })
+      );
+      write(`feedback recorded (outcome: ${r.outcomeRecorded ? "yes" : "no prepared item"}, learned: ${r.learned})`);
+    } catch (err) {
+      write(formatCliError(err));
+    }
+    return { action: "continue" };
+  }
+
+  if (line === "/brief") {
+    const now = new Date().toISOString();
+    const b = buildBrief(dataRoot, session.getRealm(), now);
+    for (const briefLine of formatBrief(b)) write(briefLine);
+    if (b.items.length > 0) {
+      try {
+        await withLock(dataRoot, "chat:brief", now, async () =>
+          recordSurfaced(dataRoot, { realm: session.getRealm(), welcome: false }, now)
+        );
+      } catch (err) {
+        write(formatCliError(err));
+      }
     }
     return { action: "continue" };
   }

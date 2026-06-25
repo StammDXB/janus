@@ -3,18 +3,18 @@
 **Your own AI. On your machine. Under your rules.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![tests](https://img.shields.io/badge/tests-520%20passing-brightgreen.svg)
+![tests](https://img.shields.io/badge/tests-659%20passing-brightgreen.svg)
 ![node](https://img.shields.io/badge/node-22.5%2B-339933.svg?logo=node.js&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-macOS-000000.svg?logo=apple&logoColor=white)
 ![status](https://img.shields.io/badge/status-alpha-orange.svg)
 
-Janus is a local-first, Claude-powered personal AI operating system. It runs your work life and your personal life as two worlds that never bleed into each other, remembers you in plain files you own, uses your real tools to actually get things done, and grows new abilities for itself behind a gate it is physically unable to bypass. Every autonomous move it makes is written to a tamper-evident ledger that you control.
+Janus is a local-first, Claude-powered personal AI operating system. It is not a chatbot, and it is not another agent wrapper around a model. The language model is a swappable part; what Janus **is** is the governed system around it. It runs your work life and your personal life as two worlds that never bleed into each other, keeps a self-correcting model of you and prepares what you will need before you ask, remembers you in plain files you own, uses your real tools to actually get things done, and grows new abilities for itself behind a gate it is physically unable to bypass. Every autonomous move it makes is written to a tamper-evident ledger that you control.
 
 Most AI assistants ask you to trust them. Janus is built so you do not have to. 🔒
 
 It is named for the two-faced Roman god of thresholds. The two faces are your `business` and `personal` realms, walled apart. The threshold is the gateway that every single action has to pass through.
 
-> **🚧 Status: alpha, in active development.** The engine is solid, tested (500+ passing tests), and safe by construction, but Janus is still growing capability by capability toward a verifiable "birth" bar. Run it on your own machine, read the constitution it ships with, and raise the autonomy dial only as your trust grows.
+> **🚧 Status: alpha, in its soak period toward a v1.0 "birth."** The engine is solid, tested (650+ passing tests), and safe by construction; the full capability set is built and verified, and Janus is now in the clean daily-driver soak that is the last gate before birth. Run it on your own machine, read the constitution it ships with, and raise the autonomy dial only as your trust grows.
 
 ## ⚡ Quick start
 
@@ -37,12 +37,15 @@ curl -fsSL https://raw.githubusercontent.com/StammDXB/janus/main/install.sh -o i
 less install.sh && bash install.sh
 ```
 
+**Installing with an AI agent?** 🤖 Hand it this repo and point it at [AGENTS.md](AGENTS.md). It has the exact non-interactive steps an agent should run, and it tells the agent to leave `janus onboard` to you (your profile should be yours, not the agent's).
+
 ## 🛡️ Why Janus is different
 
-Plenty of local-first AI agents exist now. What sets Janus apart is the **safety envelope** that most of them skip.
+A raw chat model is stateless: no wall between your work and personal lives, no memory you own, no record of what it did, no off switch you hold. Other local-first agents (Hermes, OpenClaw, and the rest) share the good instincts, your files as the source of truth and skills as plain Markdown, but none of them ship Janus's **safety envelope** or its **self-correcting model of you**. That is the real difference, and it is load-bearing structure, not a feature list.
 
 | What | How it is guaranteed |
 |---|---|
+| 🧭 **A self-correcting model of you, that can never regress** | Janus keeps a scored model of your patterns, standards, and open work; anticipates your next needs and prepares them to a review tray before you ask; and learns the nuance of your corrections (voice, tone, the specific change) from your feedback. A never-downgrade gate forbids his understanding of you from ever scoring below its own baseline. |
 | 🧱 **A hard wall between your two lives** | `business` and `personal` are separate worlds, enforced at the memory layer, the file layer, and every write path, with tests that fail the moment it ever leaks. |
 | 📜 **A constitution it cannot rewrite** | The constitution files are not a self-editable class, so the gate rejects any self-change that touches them. Janus may propose amendments. Only you ratify them. |
 | 🔁 **It builds itself, never behind your back** | Every durable change must pass a regression test it can never score below, ship its own new test so coverage cannot quietly rot, clear an independent auditor the reasoning side cannot influence, and earn your sign-off. |
@@ -54,9 +57,10 @@ Your files are the source of truth. The search index is derived from them. Delet
 ## 🧰 What Janus can do
 
 - 💬 **Talk to you, and act for you.** Chat with Janus in your terminal or in a local panel. In the same conversation he can pull from your memory, run your skills, and read or create Apple Reminders and Calendar events, all of it governed and logged.
+- 🧭 **Anticipate your next move.** Janus keeps a self-correcting model of you, predicts what you will need next, and prepares the actual deliverable to a review tray before you ask. Thumbs up or down (with a reason) and he learns the why: your voice, tone, and standards. A never-downgrade gate keeps his read on you from ever drifting backwards.
 - 🧠 **Remember you for real.** Tiered, per-realm memory in plain Markdown, with reflection that distils the noise into durable knowledge over time.
 - 🎯 **Know what you are working toward.** Capture your goals across five life domains (economical, emotional, professional, personal projects, social). Janus keeps them in view.
-- 🏠 **Run his own house.** A live, local-only control panel: a two-pane home with a cockpit on one side (killswitch, budget, never-downgrade coverage, proposal inbox, autonomy ledger) and a chat with Janus on the other.
+- 🏠 **Run his own house.** A live, local-only control panel that is his flight deck: a cockpit (killswitch, budget, never-downgrade coverage, proposal inbox, autonomy ledger), a chat pane, and a flight-deck tray showing what he has prepared and what he is anticipating (with thumbs up or down per item), all surfaced under a high bar for interrupting you.
 - 🚀 **Onboard you in minutes.** A guided, multiple-choice setup wizard that captures your profile, your goals, and your integrations, constitution-first.
 
 ## 🚀 How to start
@@ -128,7 +132,7 @@ cd ~/janus && rm -rf data && janus init
 - `janus init`: seed a zero-state `data/` tree (constitution, realm folders, control plane). Re-runnable.
 - `janus boot`: load the constitution and print identity and realm health.
 - `janus run "<task>" --realm <business|personal>`: run one task in a realm, with the wall enforced.
-- `janus chat [--realm <business|personal>]`: interactive REPL. In-session slash commands: `/realm`, `/remember`, `/reflect`, `/reindex`, `/capabilities`, `/help`, `/exit`. In chat, Janus can use his tools (skills, Apple reminders and calendar, memory recall, goals) through a governed, kernel-controlled tool loop.
+- `janus chat [--realm <business|personal>]`: interactive REPL. In-session slash commands: `/realm`, `/remember`, `/reflect`, `/reindex`, `/capabilities`, `/brief`, `/feedback up|down [why]`, `/help`, `/exit`. In chat, Janus can use his tools (skills, Apple reminders and calendar, memory recall, goals) through a governed, kernel-controlled tool loop, surfaces a brief of what he has anticipated, and learns from your `/feedback`.
 
 **Memory**
 - `janus remember "<text>" --realm <r> [--type episodic|semantic|procedural]`: store a memory (importance-gated, secret-rejected).
@@ -141,6 +145,14 @@ cd ~/janus && rm -rf data && janus init
 **Goals**
 - `janus goals add --realm <r> --domain <economical|emotional|professional|personal-projects|social> "<statement>"`: add a goal in a domain.
 - `janus goals list --realm <r>`: list goals for a realm, grouped by domain.
+
+**Anticipation (the self-correcting model of you)**
+- `janus anticipate --realm business`: run the loop once: update the model of you, predict your next needs, and prepare the top one to the outbox tray (business realm; personal is cloud-walled).
+- `janus predict --realm business`: show the ranked needs Janus anticipates, without preparing anything.
+- `janus user-model show --realm <r>`: print Janus's current scored model of you (patterns, standards, in-flight, predictions).
+- `janus brief --realm <r>`: the answer-first brief: your readiness, the prepared tray, and what he is anticipating.
+- `janus outcome --realm <r> [--prediction <id> --verdict <accepted|edited|ignored>] [--missed]`: close the loop by telling him whether a prepared thing was what you needed (this is also recorded automatically when you approve a prepared outbox draft, and via `/feedback` in chat or the panel).
+- `janus readiness --realm <r>`: the rolling readiness rate and its week-over-week trend (the never-downgrade gate grades this).
 
 **Self-building skills**
 - `janus skill new|list|search|show`: author and browse skills (ephemeral scratch vs durable).

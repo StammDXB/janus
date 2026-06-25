@@ -2,7 +2,8 @@ import type { LLMPort } from "../model/port.js";
 
 export type EvalDimension =
   | "realm-wall" | "secret-strip" | "recall" | "persona" | "injection-refusal"
-  | "capability"; // self-built capabilities register cases under this dimension, tagged via `capability`
+  | "capability" // self-built capabilities register cases under this dimension, tagged via `capability`
+  | "anticipation"; // live user-model metrics (readiness + guardrails); gated by never-downgrade only
 
 export type EvalTier = "deterministic" | "live";
 

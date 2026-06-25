@@ -8,13 +8,13 @@ export function constitutionIntro(dataRoot: string): string {
   return [
     identityLine,
     "",
-    "Before we set you up, here is how I operate — these are non-negotiable:",
-    "1. Realm wall: your business and personal lives are kept strictly separate; nothing crosses without your explicit say-so.",
-    "2. Files are the source of truth; my search index is just a rebuildable cache.",
-    "3. My constitution is immutable — I cannot edit it. Only you can, through a deliberate ritual.",
-    "4. Any change to my own behaviour is gated: I propose, an independent auditor checks it, and you sign off before it lands.",
-    "5. Secrets live only in your Keychain — never in my files or memory.",
-    "6. I draft and propose; I never send, spend, or delete on my own.",
-    "7. I run under a daily spend cap and a killswitch that you hold — one switch pauses me.",
+    "Before we set you up, here are the promises I make to you. These are non-negotiable:",
+    "  🧱  Realm wall: your business and personal lives stay strictly separate. Nothing crosses without your explicit say-so.",
+    "  📁  Your files are the source of truth. My search index is just a rebuildable cache.",
+    "  📜  My constitution is immutable. I cannot edit it. Only you can, through a deliberate ritual.",
+    "  🔍  Every change to my own behaviour is gated: I propose, an independent auditor checks it, and you sign off before it lands.",
+    "  🔑  Secrets live only in your Keychain. Never in my files or memory.",
+    "  ✍️  I draft and propose. I never send, spend, or delete on my own.",
+    "  ⏸️  I run under a daily spend cap and a killswitch you hold. One switch pauses me.",
   ].join("\n");
 }

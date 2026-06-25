@@ -60,7 +60,7 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
     } catch {
       // file missing or unparseable — fall back to DEFAULT_LAYOUT
     }
-    const data = await gatherPanelData(ctx.dataRoot, ctx.now());
+    const data = await gatherPanelData(ctx.dataRoot, ctx.now(), ctx.realm);
     return {
       status: 200,
       contentType: "text/html; charset=utf-8",
@@ -69,7 +69,7 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
   }
 
   if (method === "GET" && path === "/api/state") {
-    const data = await gatherPanelData(ctx.dataRoot, ctx.now());
+    const data = await gatherPanelData(ctx.dataRoot, ctx.now(), ctx.realm);
     return { status: 200, contentType: "application/json", body: JSON.stringify(data) };
   }
 

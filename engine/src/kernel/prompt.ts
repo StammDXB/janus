@@ -5,8 +5,62 @@ import { retrieveMemory } from "./memory/retrieve.js";
 import { listSkills, readSkill } from "./skills/skill.js";
 import { readFoundation } from "./onboarding/profile.js";
 import { readGoals, type GoalDomain } from "./goals/goals.js";
+import { readUserModel, type UserModel, type UserModelSection, type UserModelEntry } from "./usermodel/model.js";
 import { V1_TOOLS } from "./tools/handlers.js";
 import { renderToolCatalog } from "./tools/registry.js";
+
+// ── renderUserModel ────────────────────────────────────────────────────────
+//
+// Renders the user-model into the system prompt body string.
+// Returns an empty string when there are no entries (caller skips push).
+// Section display names: pattern→patterns, standard→standards,
+//   in-flight→in-flight, prediction→predictions.
+// conf is always 2-decimal. Prediction appends ", <hits>/<misses>".
+
+const SECTION_ORDER: UserModelSection[] = ["pattern", "standard", "in-flight", "prediction"];
+
+const SECTION_DISPLAY: Record<UserModelSection, string> = {
+  "pattern": "patterns",
+  "standard": "standards",
+  "in-flight": "in-flight",
+  "prediction": "predictions",
+};
+
+function renderUserModelSection(
+  entries: UserModelEntry[],
+  section: UserModelSection,
+  displayName: string,
+): string {
+  if (entries.length === 0) return "";
+  const isPrediction = section === "prediction";
+  const lines = [`### ${displayName}`];
+  for (const e of entries) {
+    const conf = e.confidence.toFixed(2);
+    const suffix = isPrediction ? `, ${e.hits}/${e.misses}` : "";
+    lines.push(`- ${e.text}  (conf ${conf}${suffix})`);
+  }
+  return lines.join("\n");
+}
+
+function renderUserModelBlock(dataRoot: string, realm: Realm): string {
+  let model: UserModel;
+  try {
+    model = readUserModel(dataRoot, realm);
+  } catch {
+    return ""; // best-effort: omit the user-model section if it can't be read
+  }
+  if (model.entries.length === 0) return "";
+
+  const sectionBodies: string[] = [];
+  for (const section of SECTION_ORDER) {
+    const sectionEntries = model.entries.filter((e) => e.section === section);
+    const body = renderUserModelSection(sectionEntries, section, SECTION_DISPLAY[section]);
+    if (body) sectionBodies.push(body);
+  }
+
+  if (sectionBodies.length === 0) return "";
+  return sectionBodies.join("\n");
+}
 
 // ── buildSystemPrompt ──────────────────────────────────────────────────────
 //
@@ -66,6 +120,15 @@ export function buildSystemPrompt(
     parts.push(
       "## Your goals (work toward these, across life domains)",
       goalLines.join("\n"),
+    );
+  }
+
+  // ── UserModel injection (after goals, before skills) ────────────────────
+  const userModelBody = renderUserModelBlock(dataRoot, realm);
+  if (userModelBody) {
+    parts.push(
+      "## What I know about you (my model — use it to anticipate, not to assume)",
+      userModelBody,
     );
   }
 

@@ -7,9 +7,9 @@ type Installer = (name: string) => Promise<{ ok: boolean; reason?: string }>;
 
 // ── Step 1 — Profile ─────────────────────────────────────────────────────────
 async function collectProfile(asker: Asker): Promise<OnboardingAnswers> {
-  const role = await asker.text("What is your role?");
+  const role = await asker.text("What's your role? (so I can tailor how I work for you)");
 
-  const styleChoice = await asker.choose("Communication style?", [
+  const styleChoice = await asker.choose("How would you like me to communicate?", [
     "direct & concise",
     "warm & detailed",
     "coaching",
@@ -20,13 +20,13 @@ async function collectProfile(asker: Asker): Promise<OnboardingAnswers> {
       ? await asker.text("Describe your preferred communication style:")
       : styleChoice;
 
-  const boundaries = await asker.text("Any boundaries for me to respect? (topics, tone, time)");
-  const doneMeans = await asker.text('What does "done" mean to you?');
-  const wellDoneMeans = await asker.text('What does "well done" mean to you?');
+  const boundaries = await asker.text("Anything I should avoid or handle with care? (topics, tone, time)");
+  const doneMeans = await asker.text('When is a task "done" for you?');
+  const wellDoneMeans = await asker.text('And what does "well done" look like?');
   const personaStyle = await asker.text(
-    "Describe the style you want from me (optional, press Enter to skip):",
+    "How would you like me to sound? (optional, press Enter to skip)",
   );
-  const personaRegister = await asker.choose("Preferred register?", [
+  const personaRegister = await asker.choose("Which register fits you best?", [
     "advisor",
     "operator",
     "confidant",
@@ -53,7 +53,7 @@ async function collectGoals(
 ): Promise<number> {
   let goalsAdded = 0;
   for (const domain of GOAL_DOMAINS) {
-    const g = await asker.text(`A ${domain} goal? (press Enter to skip)`);
+    const g = await asker.text(`Anything you're working toward in ${domain}? (press Enter to skip)`);
     if (g.trim()) {
       addGoal(dataRoot, realm, domain, g.trim(), now);
       goalsAdded++;
@@ -106,21 +106,23 @@ function buildSummary(
 ): string {
   const installed = outcomes.filter((o) => o.status === "installed").map((o) => o.name);
   const skipped = outcomes.filter((o): o is Extract<IntegrationOutcome, { status: "skipped" }> => o.status === "skipped");
-  const skipLines = skipped.map((o) => `  ${o.name}: skipped — ${o.reason}`);
+  const skipLines = skipped.map((o) => `  ${o.name}: skipped (${o.reason})`);
 
   return [
-    `Onboarding complete for ${realm}`,
-    `Profile written to: ${result.userPath}`,
-    `Persona written to: ${result.personaPath}`,
-    `Autonomy dial written to: ${result.dialPath}`,
-    `Goals added: ${goalsAdded}`,
-    `Integrations: ${installed.join(", ") || "none"}`,
+    `🎉 Onboarding complete for ${realm}. Here is what I saved:`,
+    `  Profile      ${result.userPath}`,
+    `  Persona      ${result.personaPath}`,
+    `  Autonomy     ${result.dialPath}`,
+    `  Goals added  ${goalsAdded}`,
+    `  Integrations ${installed.join(", ") || "none"}`,
     ...skipLines,
-    "Autonomy dial is at SAFE DEFAULTS (raise later as trust grows)",
+    "",
+    "🛡️  Your autonomy dial is at SAFE DEFAULTS. We will raise it together, as your trust grows.",
+    "",
     "Next steps:",
-    `  janus chat --realm ${realm}`,
-    "  type /capabilities in chat",
-    "  janus panel render",
+    `  janus chat --realm ${realm}      talk to me`,
+    "  /capabilities                    (in chat) see everything I can do",
+    "  janus panel serve                open my live control panel",
   ].join("\n");
 }
 

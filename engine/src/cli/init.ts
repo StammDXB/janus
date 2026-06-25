@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { seedRoot } from "../config/paths.js";
 import { seedControlConfig } from "../kernel/control/config.js";
 import { seedPanelLayout } from "../kernel/panel/layout.js";
+import { writeUserModel, userModelPath } from "../kernel/usermodel/model.js";
 
 const REALM_DIRS = [
   "constitution",
@@ -39,5 +40,18 @@ export function initData(dataRoot: string): { created: string[]; skipped: string
   else skipped.push("control/config.json");
   if (seedPanelLayout(dataRoot)) created.push("control/panel.layout.json");
   else skipped.push("control/panel.layout.json");
+
+  // Seed empty USER-MODEL.md in both execution realms (idempotent)
+  const seedNow = "1970-01-01T00:00:00.000Z";
+  for (const realm of ["business", "personal"] as const) {
+    const umPath = userModelPath(dataRoot, realm);
+    if (!existsSync(umPath)) {
+      writeUserModel(dataRoot, realm, { realm, updatedAt: "", entries: [] }, seedNow);
+      created.push(relative(dataRoot, umPath));
+    } else {
+      skipped.push(relative(dataRoot, umPath));
+    }
+  }
+
   return { created, skipped };
 }

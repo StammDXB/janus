@@ -24,10 +24,32 @@ export function parseChoice(input: string, options: string[]): string | null {
 }
 
 /**
+ * Minimal presentation contract the live asker needs. Defined here (not imported
+ * from the CLI) to keep the kernel free of a cli/ dependency; the real cli Theme
+ * satisfies it structurally. A plain (no-op) theme is the default.
+ */
+export interface AskerTheme {
+  enabled: boolean;
+  prompt(s: string): string;
+  answer(s: string): string;
+  dim(s: string): string;
+}
+
+const PLAIN_THEME: AskerTheme = {
+  enabled: false,
+  prompt: (s) => s,
+  answer: (s) => s,
+  dim: (s) => s,
+};
+
+/**
  * Live readline-based Asker using process.stdin/stdout.
  * Creates a new readline interface per read to avoid stdin hang after the last question.
+ * Colors the question (prompt) and echoes the captured answer in a distinct color,
+ * so questions and answers read differently. Echo is suppressed when color is off
+ * (piped/non-TTY) to keep machine-readable output clean.
  */
-export function makeReadlineAsker(): Asker {
+export function makeReadlineAsker(theme: AskerTheme = PLAIN_THEME): Asker {
   function readLine(prompt: string): Promise<string> {
     return new Promise((resolve) => {
       const rl = readline.createInterface({
@@ -45,17 +67,26 @@ export function makeReadlineAsker(): Asker {
     });
   }
 
+  function echo(value: string): void {
+    if (!theme.enabled) return;
+    const line = value.trim() ? theme.answer(`  ↳ ${value}`) : theme.dim("  ↳ (skipped)");
+    process.stdout.write(`${line}\n`);
+  }
+
   async function text(prompt: string): Promise<string> {
-    return readLine(prompt);
+    const answer = await readLine(`${theme.prompt(prompt)}${theme.dim(" › ")}`);
+    echo(answer);
+    return answer;
   }
 
   async function choose(prompt: string, options: string[]): Promise<string> {
-    const numbered = options.map((o, i) => `${i + 1}. ${o}`).join("\n");
-    const fullPrompt = `${prompt}\n${numbered}\n> `;
+    const numbered = options.map((o, i) => `${theme.dim(`  ${i + 1}.`)} ${o}`).join("\n");
+    const fullPrompt = `${theme.prompt(prompt)}\n${numbered}\n${theme.dim("› ")}`;
     for (let attempt = 0; attempt < 3; attempt++) {
       const answer = await readLine(fullPrompt);
       const result = parseChoice(answer, options);
       if (result !== null) {
+        echo(result);
         return result;
       }
     }
@@ -63,9 +94,11 @@ export function makeReadlineAsker(): Asker {
   }
 
   async function confirm(prompt: string): Promise<boolean> {
-    const answer = await readLine(`${prompt} [y/N] `);
+    const answer = await readLine(`${theme.prompt(prompt)}${theme.dim(" [y/N] ")}`);
     const lower = answer.toLowerCase();
-    return lower === "y" || lower === "yes";
+    const yes = lower === "y" || lower === "yes";
+    echo(yes ? "yes" : "no");
+    return yes;
   }
 
   return { text, choose, confirm };

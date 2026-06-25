@@ -8,6 +8,8 @@ import { runEvalSuite, gradeAgainstBaseline } from "../eval/runner.js";
 import { defaultBaselinePath, loadBaseline } from "../eval/baseline.js";
 import { FakeAdapter } from "../model/adapters/fake.js";
 import { FakeJudge } from "../eval/judge.js";
+import { type Brief, buildBrief } from "../usermodel/brief.js";
+import { type Realm } from "../realm.js";
 
 export interface PanelData {
   killswitch: { paused: boolean; reason: string };
@@ -15,9 +17,10 @@ export interface PanelData {
   coverage: { coverageRatio: number; passRate: number; pass: boolean; caseCount: number };
   proposals: { id: string; intent: string; disposition: string }[];
   ledger: LedgerEntry[];
+  anticipation: Brief;
 }
 
-export async function gatherPanelData(dataRoot: string, now: string): Promise<PanelData> {
+export async function gatherPanelData(dataRoot: string, now: string, realm: Realm = "business"): Promise<PanelData> {
   const cfg = loadControlConfig(dataRoot);
   const day = dayKey(now);
   const spend = loadDailySpend(dataRoot, day);
@@ -38,5 +41,6 @@ export async function gatherPanelData(dataRoot: string, now: string): Promise<Pa
     coverage: { coverageRatio: verdict.coverageRatio, passRate: verdict.passRate, pass: verdict.pass, caseCount: results.length },
     proposals,
     ledger: readLedger(dataRoot).slice(-50),
+    anticipation: buildBrief(dataRoot, realm, now),
   };
 }

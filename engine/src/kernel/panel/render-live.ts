@@ -170,6 +170,32 @@ function buildCockpitHtml(d) {
     sections.push('<section class="card"><h2>Autonomy ledger</h2><ul class="ledger">' + ledgerRows + '</ul></section>');
   }
 
+  // Anticipation flight-deck
+  if (d.anticipation) {
+    var a = d.anticipation;
+    var readinessPct = a.readiness != null ? Math.round(a.readiness * 100) + '%' : '—';
+    var flightRows = '';
+    if (a.items && a.items.length > 0) {
+      flightRows = a.items.map(function(item) {
+        var badge = item.kind === 'tray'
+          ? '<span class="tag">tray</span>'
+          : '<span class="tag">pred ' + Math.round((item.confidence || 0) * 100) + '%</span>';
+        var feedbackBtns = item.kind === 'tray'
+          ? ' <button data-action="feedback" data-up="true" data-outbox-id="' + esc(item.outboxId || '') + '">👍</button>'
+            + ' <button data-action="feedback" data-up="false" data-outbox-id="' + esc(item.outboxId || '') + '">👎</button>'
+          : '';
+        return '<li>' + esc(item.title) + ' ' + badge + feedbackBtns + '</li>';
+      }).join('');
+      flightRows = '<ul>' + flightRows + '</ul>';
+    } else {
+      flightRows = '<p class="muted">(nothing anticipated yet)</p>';
+    }
+    sections.push('<section class="card"><h2>Flight Deck — what I\'m anticipating</h2>'
+      + '<p class="muted">Readiness: ' + esc(readinessPct) + '</p>'
+      + flightRows
+      + '</section>');
+  }
+
   return sections.join('\\n');
 }
 
@@ -192,7 +218,9 @@ document.getElementById("cockpit").addEventListener("click", async function(evt)
   if (!btn) return;
   const name = btn.getAttribute("data-action");
   const id = btn.getAttribute("data-id");
-  const args = id ? { id } : {};
+  const args = name === "feedback"
+    ? { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined }
+    : id ? { id } : {};
   try {
     await fetch("/api/action?token=" + TOKEN, {
       method: "POST",

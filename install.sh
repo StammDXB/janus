@@ -98,7 +98,12 @@ EOF
 chmod +x "$LAUNCHER"
 ok "${LAUNCHER}"
 
-# --- 5. PATH + next steps ---------------------------------------------------
+# --- 5. Seed a clean data tree so `janus onboard` works right away ----------
+step "Seeding a clean data tree"
+"$LAUNCHER" init >/dev/null 2>&1 || warn "Could not seed data automatically; run 'janus init' after install."
+ok "ready"
+
+# --- 6. PATH + next steps ---------------------------------------------------
 printf '\n%s\n' "${G}${B}Janus is installed.${X}"
 case ":${PATH}:" in
   *":${BIN_DIR}:"*) ;;

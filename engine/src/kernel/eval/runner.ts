@@ -11,15 +11,20 @@ export function gradeAgainstBaseline(
 ): SuiteVerdict {
   const epsilon = opts?.epsilon ?? DEFAULT_EPSILON;
 
+  // Never-downgrade applies to EVERY result, including anticipation metrics.
   const regressions = results
     .filter((res) => baseline[res.id] !== undefined && res.score < baseline[res.id] - epsilon)
     .map((res) => ({ id: res.id, baseline: baseline[res.id], score: res.score }));
 
-  const count = results.length;
-  const averageScore = count === 0 ? 0 : results.reduce((s, r) => s + r.score, 0) / count;
-  const passRate = count === 0 ? 0 : results.filter((r) => r.pass).length / count;
+  // The absolute quality bar + coverage report measure behavioral cases only.
+  // Anticipation metrics (live user-model rates) legitimately start low and are
+  // gated by never-downgrade, NOT by the absolute bar — so exclude them here.
+  const gradeable = results.filter((res) => res.dimension !== "anticipation");
+  const count = gradeable.length;
+  const averageScore = count === 0 ? 0 : gradeable.reduce((s, r) => s + r.score, 0) / count;
+  const passRate = count === 0 ? 0 : gradeable.filter((r) => r.pass).length / count;
 
-  const ungatedCaseIds = results
+  const ungatedCaseIds = gradeable
     .filter((res) => baseline[res.id] === undefined)
     .map((res) => res.id);
   const coverageRatio = count === 0 ? 1 : (count - ungatedCaseIds.length) / count;
