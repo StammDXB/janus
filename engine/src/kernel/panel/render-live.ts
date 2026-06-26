@@ -34,11 +34,21 @@ function renderCoverage(d: PanelData, title: string): string {
   return card(title, `<p class="big">${pct}% gated · ${verdict}</p><p class="muted">${c.caseCount} cases · pass-rate ${Math.round(c.passRate * 100)}%</p>`);
 }
 
+// Only an auto-merge-eligible proposal can actually be applied from the panel —
+// non-eligible ones had their worktree removed at propose time, so an Approve
+// button there is a dead no-op. Show the button only when it can succeed.
+function proposalAction(disposition: string, id: string): string {
+  if (disposition === "auto-merge-eligible") {
+    return `<button data-action="approve-proposal" data-id="${escapeHtml(id)}">Approve</button>`;
+  }
+  if (disposition === "applied") return `<span class="ok">✓ applied</span>`;
+  return `<span class="muted">awaiting review</span>`;
+}
+
 function renderProposals(d: PanelData, title: string): string {
   if (d.proposals.length === 0) return card(title, `<p class="muted">(empty)</p>`);
   const rows = d.proposals.map((p) => {
-    const approveBtn = `<button data-action="approve-proposal" data-id="${escapeHtml(p.id)}">Approve</button>`;
-    return `<li><code>${escapeHtml(p.id)}</code> — ${escapeHtml(p.intent)} <span class="tag">${escapeHtml(p.disposition)}</span> ${approveBtn}</li>`;
+    return `<li><code>${escapeHtml(p.id)}</code> — ${escapeHtml(p.intent)} <span class="tag">${escapeHtml(p.disposition)}</span> ${proposalAction(p.disposition, p.id)}</li>`;
   }).join("");
   return card(title, `<ul>${rows}</ul>`);
 }
@@ -99,9 +109,13 @@ button:hover{background:#253650}
 .chat-footer{padding:12px;border-top:1px solid #222b38;display:flex;gap:8px;flex-shrink:0}
 #chatinput{flex:1;background:#0d1320;border:1px solid #222b38;border-radius:8px;color:var(--ink);padding:8px 12px;font-size:14px}
 #chatinput::placeholder{color:var(--muted)}
-.msg{padding:6px 10px;border-radius:8px;font-size:14px;max-width:90%;word-break:break-word}
+.msg{padding:6px 10px;border-radius:8px;font-size:14px;max-width:90%;word-break:break-word;white-space:pre-wrap}
 .msg.user{background:#1f2b3e;align-self:flex-end}
 .msg.janus{background:var(--card);border:1px solid #222b38;align-self:flex-start}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:90%;padding:10px 16px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.toast-ok{background:#15301c;border:1px solid var(--ok);color:#b9f0c4}
+.toast-bad{background:#3a1416;border:1px solid var(--bad);color:#ffb4ad}
+.toast[hidden]{display:none}
 `;
 
 function buildScript(token: string): string {
@@ -151,9 +165,13 @@ function buildCockpitHtml(d) {
     var proposalRows = d.proposals.length === 0
       ? '<p class="muted">(empty)</p>'
       : '<ul>' + d.proposals.map(function(p) {
+          var action = p.disposition === 'auto-merge-eligible'
+            ? '<button data-action="approve-proposal" data-id="' + esc(p.id) + '">Approve</button>'
+            : p.disposition === 'applied'
+              ? '<span class="ok">✓ applied</span>'
+              : '<span class="muted">awaiting review</span>';
           return '<li><code>' + esc(p.id) + '</code> &mdash; ' + esc(p.intent)
-            + ' <span class="tag">' + esc(p.disposition) + '</span>'
-            + ' <button data-action="approve-proposal" data-id="' + esc(p.id) + '">Approve</button></li>';
+            + ' <span class="tag">' + esc(p.disposition) + '</span> ' + action + '</li>';
         }).join('') + '</ul>';
     sections.push('<section class="card"><h2>Proposal inbox</h2>' + proposalRows + '</section>');
   }
@@ -190,7 +208,7 @@ function buildCockpitHtml(d) {
     } else {
       flightRows = '<p class="muted">(nothing anticipated yet)</p>';
     }
-    sections.push('<section class="card"><h2>Flight Deck — what I\'m anticipating</h2>'
+    sections.push('<section class="card"><h2>Flight Deck — what I&#39;m anticipating</h2>'
       + '<p class="muted">Readiness: ' + esc(readinessPct) + '</p>'
       + flightRows
       + '</section>');
@@ -212,6 +230,19 @@ async function refreshState() {
   } catch (_) { /* network errors are non-fatal */ }
 }
 
+// Transient status banner so every action reports its outcome instead of
+// failing silently. Lives outside #cockpit, so a state refresh never wipes it.
+var toastTimer = null;
+function showToast(msg, ok) {
+  var el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "toast " + (ok ? "toast-ok" : "toast-bad");
+  el.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { el.hidden = true; }, 6000);
+}
+
 // Event delegation — one listener survives innerHTML replacement
 document.getElementById("cockpit").addEventListener("click", async function(evt) {
   var btn = evt.target.closest("[data-action]");
@@ -221,14 +252,23 @@ document.getElementById("cockpit").addEventListener("click", async function(evt)
   const args = name === "feedback"
     ? { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined }
     : id ? { id } : {};
+  btn.disabled = true;
   try {
-    await fetch("/api/action?token=" + TOKEN, {
+    const res = await fetch("/api/action?token=" + TOKEN, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, args }),
     });
+    const r = await res.json().catch(function() { return {}; });
+    if (r && r.ok === false) {
+      showToast(r.detail || (name + " failed"), false);
+    } else if (name === "approve-proposal") {
+      showToast(r && r.detail ? r.detail : "Proposal approved", true);
+    }
     await refreshState();
-  } catch (_) { /* network errors are non-fatal */ }
+  } catch (_) {
+    showToast("Couldn't reach Janus", false);
+  }
 });
 
 // Operator action buttons outside cockpit (pause/resume/reflect/reindex)
@@ -246,7 +286,7 @@ document.querySelectorAll(".operator-actions [data-action]").forEach(function(bt
   });
 });
 
-document.getElementById("send-btn").addEventListener("click", async function() {
+async function sendMessage() {
   const input = document.getElementById("chatinput");
   const msg = input.value.trim();
   if (!msg) return;
@@ -274,6 +314,16 @@ document.getElementById("send-btn").addEventListener("click", async function() {
     errEl.className = "msg janus";
     errEl.textContent = "(error reaching Janus)";
     log.appendChild(errEl);
+  }
+}
+
+document.getElementById("send-btn").addEventListener("click", sendMessage);
+
+// Enter sends; Shift+Enter is left free for a future multi-line input.
+document.getElementById("chatinput").addEventListener("keydown", function(evt) {
+  if (evt.key === "Enter" && !evt.shiftKey) {
+    evt.preventDefault();
+    sendMessage();
   }
 });
 
@@ -310,6 +360,7 @@ export function renderLivePanel(layout: PanelLayout, data: PanelData, token: str
     "</div>",
     "</div>",
     "</div>",
+    "<div id=\"toast\" class=\"toast\" hidden></div>",
     `<script>${buildScript(token)}</script>`,
     "</body></html>",
   ].join("\n");

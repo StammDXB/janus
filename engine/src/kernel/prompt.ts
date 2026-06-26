@@ -62,6 +62,27 @@ function renderUserModelBlock(dataRoot: string, realm: Realm): string {
   return sectionBodies.join("\n");
 }
 
+// ── renderOperationalSurface ───────────────────────────────────────────────
+//
+// Tells Janus what it is, how it runs, and where it lives — so it can describe
+// itself accurately, guide the operator, and locate its own files to repair
+// itself. Generated (not seeded) so every install stays in sync with the system.
+
+function renderOperationalSurface(realm: Realm): string {
+  return [
+    "## Your system (how you run, and how to change yourself)",
+    "You run local-first: a CLI plus a loopback control panel. The operator talks to you in the panel chat or `janus chat`.",
+    "Control panel — shows your killswitch, daily budget, eval coverage, proposal inbox, and autonomy ledger, with operator buttons: Pause, Resume, Reflect, Reindex. Proposals are approved there.",
+    "Self-build — you improve yourself by authoring and promoting skills and adjusting your own behaviour. Routine self-repair runs automatically; sending anything external, spending, deleting data, crossing the business/personal wall, and amending your constitution always need the operator's sign-off.",
+    "Where you live (under your data root):",
+    "- constitution/ — your immutable L0 (identity, constitution, values, operating-rules)",
+    `- foundation/${realm}/ — USER.md, persona.md (operator-stated profile)`,
+    "- memory/ — your file-based memories (source of truth; the index is a rebuildable cache)",
+    "- skills/ — your durable and ephemeral skills",
+    "- control/ — ledger, dial.json (your autonomy levels), proposals/",
+  ].join("\n");
+}
+
 // ── buildSystemPrompt ──────────────────────────────────────────────────────
 //
 // Assembles the full system prompt for a single turn: constitution + values +
@@ -146,8 +167,17 @@ export function buildSystemPrompt(
     parts.push("## Relevant memory", memorySection.join("\n"));
   }
 
+  parts.push(renderOperationalSurface(realm));
+
   parts.push(renderToolCatalog(V1_TOOLS));
   parts.push("You can ACT using these tools — request one with the protocol above when it helps.");
+
+  // Response style — last, so it carries the most weight on how you actually reply.
+  // Scoped to operator-facing replies so it never overrides the tool-call fence.
+  parts.push(
+    "## How you reply",
+    "Your replies to the operator are plain text: no HTML, no markdown formatting, no <br>. Lead with the answer, skip preamble, and match length to the request — you are measured by outcomes, not words. (The one exception is a tool call: use the fenced json block exactly as specified above.)",
+  );
 
   return parts.join("\n\n");
 }

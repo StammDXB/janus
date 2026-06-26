@@ -7,9 +7,9 @@ type Installer = (name: string) => Promise<{ ok: boolean; reason?: string }>;
 
 // ── Step 1 — Profile ─────────────────────────────────────────────────────────
 async function collectProfile(asker: Asker): Promise<OnboardingAnswers> {
-  const role = await asker.text("What's your role? (so I can tailor how I work for you)");
+  const role = await asker.text("What's your role or line of work? (so I can tailor how I help)");
 
-  const styleChoice = await asker.choose("How would you like me to communicate?", [
+  const styleChoice = await asker.choose("How should I talk to you by default?", [
     "direct & concise",
     "warm & detailed",
     "coaching",
@@ -17,16 +17,22 @@ async function collectProfile(asker: Asker): Promise<OnboardingAnswers> {
   ]);
   const communicationStyle =
     styleChoice === "custom"
-      ? await asker.text("Describe your preferred communication style:")
+      ? await asker.text("Describe how you'd like me to talk to you:")
       : styleChoice;
 
-  const boundaries = await asker.text("Anything I should avoid or handle with care? (topics, tone, time)");
-  const doneMeans = await asker.text('When is a task "done" for you?');
-  const wellDoneMeans = await asker.text('And what does "well done" look like?');
-  const personaStyle = await asker.text(
-    "How would you like me to sound? (optional, press Enter to skip)",
+  const boundaries = await asker.text(
+    "Anything I should avoid or be careful with? (topics, tone, hours)",
   );
-  const personaRegister = await asker.choose("Which register fits you best?", [
+  const doneMeans = await asker.text(
+    `When I finish a task, what makes it "done"? e.g. "tests pass"`,
+  );
+  const wellDoneMeans = await asker.text(
+    `And what would make it well done, not just finished? (optional)`,
+  );
+  const personaStyle = await asker.text(
+    `Any personality you want me to have? e.g. "no fluff, all signal"`,
+  );
+  const personaRegister = await asker.choose("Last thing: how should I show up for you?", [
     "advisor",
     "operator",
     "confidant",
@@ -45,6 +51,17 @@ async function collectProfile(asker: Asker): Promise<OnboardingAnswers> {
 }
 
 // ── Step 2 — Goals ───────────────────────────────────────────────────────────
+// Readable labels for the raw domain keys (which stay the stored value). The
+// keys themselves ("economical", "personal-projects") read badly in a question;
+// these phrasings make each prompt a natural sentence.
+const GOAL_DOMAIN_LABELS: Record<string, string> = {
+  economical: "money and finances",
+  emotional: "your wellbeing",
+  professional: "work and career",
+  "personal-projects": "personal projects",
+  social: "relationships and social life",
+};
+
 async function collectGoals(
   dataRoot: string,
   realm: Realm,
@@ -53,7 +70,8 @@ async function collectGoals(
 ): Promise<number> {
   let goalsAdded = 0;
   for (const domain of GOAL_DOMAINS) {
-    const g = await asker.text(`Anything you're working toward in ${domain}? (press Enter to skip)`);
+    const label = GOAL_DOMAIN_LABELS[domain] ?? domain;
+    const g = await asker.text(`Any goals around ${label}? (Enter to skip)`);
     if (g.trim()) {
       addGoal(dataRoot, realm, domain, g.trim(), now);
       goalsAdded++;
@@ -117,7 +135,7 @@ function buildSummary(
     `  Integrations ${installed.join(", ") || "none"}`,
     ...skipLines,
     "",
-    "🛡️  Your autonomy dial is at SAFE DEFAULTS. We will raise it together, as your trust grows.",
+    "🛡️  Routine self-improvement (skills, memory, reflection) runs automatically. The actions that can cost you or leak (sending, spending, deleting, crossing realms, changing my constitution) always wait for your sign-off.",
     "",
     "Next steps:",
     `  janus chat --realm ${realm}      talk to me`,

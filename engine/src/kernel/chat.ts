@@ -61,7 +61,7 @@ export class ChatSession {
 
   async send(userText: string, now: string): Promise<SendResult> {
     const system = buildSystemPrompt(this.dataRoot, this.realm, userText, now);
-    const ctx = { dataRoot: this.dataRoot, realm: this.realm, now };
+    const ctx = { dataRoot: this.dataRoot, realm: this.realm, now, llm: this.llm };
 
     const messages: Message[] = [
       ...this.history,

@@ -89,4 +89,63 @@ describe("renderLivePanel", () => {
     expect(html).toContain("Ask me anything");
     expect(html).toContain("skills, reminders, calendar");
   });
+
+  // Extract the single inline <script> body the browser would execute.
+  function scriptBody(html: string): string {
+    const m = html.match(/<script>([\s\S]*?)<\/script>/);
+    if (!m) throw new Error("no inline <script> found in panel HTML");
+    return m[1]!;
+  }
+
+  it("15: inline script parses as valid JavaScript (no broken string literals)", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    // new Function compiles (parses) the body without executing it. A broken
+    // string literal — e.g. an unescaped apostrophe inside a single-quoted
+    // string — throws SyntaxError here, exactly as the browser would.
+    expect(() => new Function(scriptBody(html))).not.toThrow();
+  });
+
+  it("16: Enter key in the chat input sends the message (keydown handler on chatinput)", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    const body = scriptBody(html);
+    expect(body).toContain('getElementById("chatinput")');
+    expect(body).toMatch(/addEventListener\(\s*["']keydown["']/);
+    expect(body).toContain('"Enter"');
+  });
+
+  // The rendered cockpit markup, excluding the inline <script> (whose template
+  // always contains the approve-button string regardless of data).
+  function bodyMarkup(html: string): string {
+    return html.split("<script>")[0]!;
+  }
+
+  it("17: an auto-merge-eligible proposal renders an Approve button", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    const markup = bodyMarkup(html);
+    expect(markup).toContain('data-action="approve-proposal"');
+    expect(markup).toContain('data-id="panel-layout"');
+  });
+
+  it("18: a non-eligible proposal renders NO Approve button (no dead no-op)", () => {
+    const pending: PanelData = {
+      ...data,
+      proposals: [{ id: "needs-rev", intent: "x", disposition: "needs-review" }],
+    };
+    const markup = bodyMarkup(renderLivePanel(DEFAULT_LAYOUT, pending, "abc123testtoken"));
+    expect(markup).not.toContain('data-action="approve-proposal"');
+    expect(markup).toContain("awaiting review");
+  });
+
+  it("19: panel surfaces action outcomes (toast element + result handling in script)", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    expect(html).toContain('id="toast"');
+    const body = scriptBody(html);
+    expect(body).toContain("showToast");
+    expect(body).toMatch(/r\.ok === false/);
+  });
+
+  it("20: chat bubbles use white-space:pre-wrap so plain-text newlines render", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    expect(html).toContain("white-space:pre-wrap");
+  });
 });

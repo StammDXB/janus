@@ -28,9 +28,13 @@ export async function runToolLoop(args: {
     lastModel = res.model;
     const req = parseToolRequest(res.text);
 
-    // No tool block → prose reply — we're done.
+    // No tool block → prose reply — we're done. Never ship an empty turn:
+    // the panel renders the reply verbatim and "" surfaces as "(no reply)".
     if (req === null) {
-      return { text: res.text, model: res.model };
+      const text = res.text.trim() === ""
+        ? "(I don't have a reply for that one. Ask me again or rephrase.)"
+        : res.text;
+      return { text, model: res.model };
     }
 
     // Dispatch the tool (governed: unknown/gated/error are all ToolResult values,

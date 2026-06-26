@@ -192,3 +192,25 @@ describe("ChatSession — history cleanliness with tool loop", () => {
     expect(h[h.length - 1].content).toBe("Here is what I found.");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Test 5: Never ships an empty turn — empty prose becomes a clear fallback
+// ---------------------------------------------------------------------------
+
+describe("runToolLoop — never ships an empty turn", () => {
+  it("returns a clear non-empty fallback when the model replies with empty text", async () => {
+    const dataRoot = makeDataRoot();
+    const ctx = makeCtx(dataRoot);
+
+    const result = await runToolLoop({
+      llm: scriptedLLM(["", ""]), // model returns empty prose (no tool block)
+      system: "system",
+      messages: [{ role: "user", content: "hi" }],
+      tools: [],
+      ctx,
+    });
+
+    // The panel renders the reply verbatim; "" would surface as "(no reply)".
+    expect(result.text.trim().length).toBeGreaterThan(0);
+  });
+});

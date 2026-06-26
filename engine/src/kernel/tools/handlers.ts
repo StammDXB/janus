@@ -15,6 +15,11 @@ import {
 } from "../integrations/apple.js";
 import { activateIntegration } from "../integrations/lifecycle.js";
 import { readGoals, GOAL_DOMAINS } from "../goals/goals.js";
+import { engagePause } from "../control/killswitch.js";
+import { reflectMemory } from "../memory/reflect.js";
+import { reindexMemory } from "../memory/index-db.js";
+import { LlmScorer } from "../memory/scorer.js";
+import { authorEphemeralSkill } from "../skills/author.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -283,6 +288,119 @@ const goalsListTool: Tool = {
 };
 
 // ---------------------------------------------------------------------------
+// 9. system.pause — engage your own killswitch (reversible)
+// ---------------------------------------------------------------------------
+
+const systemPauseTool: Tool = {
+  name: "system.pause",
+  description: "Pause yourself — engage the killswitch so no further model calls run until resumed.",
+  autonomy: "local-mutation",
+  validate(args) {
+    const reason =
+      typeof args === "object" && args !== null && typeof (args as Record<string, unknown>).reason === "string"
+        ? ((args as Record<string, unknown>).reason as string)
+        : "chat pause";
+    return { ok: true, args: { reason } };
+  },
+  async handler(args, ctx: ToolCtx): Promise<ToolResult> {
+    try {
+      engagePause(ctx.dataRoot, args.reason, ctx.now);
+      return { ok: true, data: { paused: true, reason: args.reason } };
+    } catch (e) {
+      return wrapError("system.pause", e);
+    }
+  },
+};
+
+// NOTE: there is deliberately NO system.resume tool. Releasing the killswitch is
+// operator-only (panel Resume button / `janus resume`). If Janus could resume
+// itself, it would defeat the killswitch the operator holds. Janus can pause
+// itself; only the operator brings it back.
+
+// ---------------------------------------------------------------------------
+// 11. memory.reindex — rebuild the search index (cache only; safe)
+// ---------------------------------------------------------------------------
+
+const memoryReindexTool: Tool = {
+  name: "memory.reindex",
+  description: "Rebuild your memory search index from the files (the index is a rebuildable cache).",
+  autonomy: "local-mutation",
+  validate(_args) {
+    return { ok: true, args: {} };
+  },
+  async handler(_args, ctx: ToolCtx): Promise<ToolResult> {
+    try {
+      return { ok: true, data: reindexMemory(ctx.dataRoot) };
+    } catch (e) {
+      return wrapError("memory.reindex", e);
+    }
+  },
+};
+
+// ---------------------------------------------------------------------------
+// 12. memory.reflect — distil episodic memories into semantic ones (needs a model)
+// ---------------------------------------------------------------------------
+
+const memoryReflectTool: Tool = {
+  name: "memory.reflect",
+  description: "Distil your recent episodic memories into durable semantic ones.",
+  autonomy: "local-mutation",
+  validate(_args) {
+    return { ok: true, args: {} };
+  },
+  async handler(_args, ctx: ToolCtx): Promise<ToolResult> {
+    if (!ctx.llm) {
+      return { ok: false, error: "memory.reflect needs a model, and none is available in this context" };
+    }
+    try {
+      const result = await reflectMemory({
+        dataRoot: ctx.dataRoot,
+        realm: ctx.realm,
+        llm: ctx.llm,
+        now: ctx.now,
+        scorer: new LlmScorer(ctx.llm),
+      });
+      return { ok: true, data: result };
+    } catch (e) {
+      return wrapError("memory.reflect", e);
+    }
+  },
+};
+
+// ---------------------------------------------------------------------------
+// 13. skill.author — author yourself a new ephemeral skill (self-build)
+// ---------------------------------------------------------------------------
+
+const skillAuthorTool: Tool = {
+  name: "skill.author",
+  description: "Author yourself a new ephemeral skill (name, description, body) to handle a recurring task.",
+  autonomy: "local-mutation",
+  validate(args) {
+    const n = requireString(args, "name");
+    if (!n.ok) return n;
+    const d = requireString(args, "description");
+    if (!d.ok) return d;
+    const b = requireString(args, "body");
+    if (!b.ok) return b;
+    return { ok: true, args: { name: n.value, description: d.value, body: b.value } };
+  },
+  async handler(args, ctx: ToolCtx): Promise<ToolResult> {
+    try {
+      const path = authorEphemeralSkill({
+        dataRoot: ctx.dataRoot,
+        realm: ctx.realm,
+        name: args.name,
+        description: args.description,
+        body: args.body,
+      });
+      return { ok: true, data: { authored: args.name, path } };
+    } catch (e) {
+      return wrapError("skill.author", e);
+    }
+  },
+};
+
+// ---------------------------------------------------------------------------
 // V1_TOOLS — the canonical tool registry
 // ---------------------------------------------------------------------------
 
@@ -295,4 +413,8 @@ export const V1_TOOLS: Tool[] = [
   calendarListTool,
   calendarCreateTool,
   goalsListTool,
+  systemPauseTool,
+  memoryReindexTool,
+  memoryReflectTool,
+  skillAuthorTool,
 ];
