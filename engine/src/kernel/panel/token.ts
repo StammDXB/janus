@@ -34,3 +34,16 @@ export function resolvePanelToken(dataRoot: string): string {
   try { chmodSync(p, 0o600); } catch { /* best-effort hardening */ }
   return generatePanelToken(seed);
 }
+
+// Resolve the panel's live loopback URL (with the token). Prefers the URL the
+// running daemon wrote to control/panel.url (its actual host:port); falls back
+// to constructing one from the stable token + the given port. Used by
+// `janus chat --panel` to open the cockpit in the browser.
+export function resolvePanelUrl(dataRoot: string, port: number): string {
+  const up = panelUrlPath(dataRoot);
+  if (existsSync(up)) {
+    const u = readFileSync(up, "utf8").trim();
+    if (u) return u;
+  }
+  return `http://127.0.0.1:${port}/?token=${resolvePanelToken(dataRoot)}`;
+}

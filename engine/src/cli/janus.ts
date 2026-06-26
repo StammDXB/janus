@@ -48,6 +48,7 @@ import { reindexSkills, searchSkills } from "../kernel/skills/index-db.js";
 import { proposeSkill, applySkill } from "../kernel/skills/promote.js";
 import type { SkillEvalSpec } from "../kernel/skills/eval-spec.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { repoRoot } from "../config/paths.js";
@@ -64,7 +65,7 @@ import { gatherPanelData } from "../kernel/panel/data.js";
 import { renderPanel } from "../kernel/panel/render.js";
 import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
 import { proposePanelLayout, applyPanelLayout } from "../kernel/panel/promote.js";
-import { resolvePanelToken, panelUrlPath } from "../kernel/panel/token.js";
+import { resolvePanelToken, panelUrlPath, resolvePanelUrl } from "../kernel/panel/token.js";
 import { startPanelServer } from "../kernel/panel/server.js";
 import { makePanelChat } from "../kernel/panel/chat-binding.js";
 import { runPanelAction } from "../kernel/panel/actions.js";
@@ -308,6 +309,7 @@ export function buildProgram(): Command {
 
   program.command("chat").description("start an interactive chat session with Janus")
     .option("--realm <realm>", "business | personal", "business")
+    .option("--panel", "also open the live control panel in your browser")
     .option("--data <path>", "data root")
     .action(async (opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
@@ -321,6 +323,17 @@ export function buildProgram(): Command {
       console.log(t.banner());
       console.log(t.heading(`You are in your ${realm} realm.`) + " " + t.dim("(business and personal are walled apart)"));
       console.log(t.dim("Type /help for commands, /capabilities to see what I can do, /exit or Ctrl-D to quit.") + "\n");
+
+      // --panel: open the live cockpit (the supervised loopback daemon) in the
+      // browser, then drop into the terminal chat. Best-effort: the URL is always
+      // printed so a failed `open` still leaves something clickable.
+      if (opts.panel) {
+        const url = resolvePanelUrl(dataRoot, 7777);
+        if (process.platform === "darwin") {
+          execFile("open", [url], () => { /* best-effort: URL printed below */ });
+        }
+        console.log(t.heading("Panel:") + " " + url + "\n");
+      }
 
       const hint = chatStartHint(dataRoot, realm, new Date().toISOString());
       if (hint !== null) console.log(hint);
