@@ -1,0 +1,36 @@
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { generatePanelToken } from "./server-core.js";
+
+// Path of the persisted panel seed. The seed (not the token) is stored so the
+// derived token is stable across restarts — the supervised panel keeps one URL.
+export function panelSecretPath(dataRoot: string): string {
+  return join(dataRoot, "control", "panel.secret");
+}
+
+// Path where the resolved panel URL is written for discoverability (so the
+// operator / launchd log / a future `janus panel url` can find the live URL).
+export function panelUrlPath(dataRoot: string): string {
+  return join(dataRoot, "control", "panel.url");
+}
+
+// Resolve a STABLE loopback-panel token for this install. Reads the persisted
+// 0600 seed if present; otherwise mints a fresh 32-byte seed and persists it.
+// The token is sha256(seed) (via generatePanelToken), so it never changes
+// across restarts — the launchd-supervised panel always serves the same URL.
+export function resolvePanelToken(dataRoot: string): string {
+  const p = panelSecretPath(dataRoot);
+  let seed = "";
+  if (existsSync(p)) {
+    seed = readFileSync(p, "utf8").trim();
+  }
+  if (!seed) {
+    seed = randomBytes(32).toString("hex");
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, seed + "\n", { mode: 0o600 });
+  }
+  // Always re-assert owner-only perms — a seed copied in by other means may be lax.
+  try { chmodSync(p, 0o600); } catch { /* best-effort hardening */ }
+  return generatePanelToken(seed);
+}

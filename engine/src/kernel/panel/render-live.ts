@@ -160,6 +160,14 @@ function buildCockpitHtml(d) {
       + '</section>');
   }
 
+  // Autonomy dial (control/dial.json) — capability -> level (A0-A5)
+  if (d.dial && d.dial.length) {
+    var dialRows = d.dial.map(function(e) {
+      return '<li><span class="muted">' + esc(e.capability) + '</span> <span class="tag">' + esc(e.level) + '</span></li>';
+    }).join('');
+    sections.push('<section class="card"><h2>Autonomy dial</h2><ul>' + dialRows + '</ul></section>');
+  }
+
   // Proposals
   if (d.proposals) {
     var proposalRows = d.proposals.length === 0

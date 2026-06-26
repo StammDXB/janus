@@ -14,6 +14,7 @@ import {
   APPLE_CALENDAR_ARTIFACT,
 } from "../integrations/apple.js";
 import { activateIntegration } from "../integrations/lifecycle.js";
+import { listIntegrations } from "../integrations/integration.js";
 import { readGoals, GOAL_DOMAINS } from "../goals/goals.js";
 import { engagePause } from "../control/killswitch.js";
 import { reflectMemory } from "../memory/reflect.js";
@@ -82,7 +83,16 @@ const capabilitiesListTool: Tool = {
         autonomy: t.autonomy,
       }));
       const skills = listSkills(ctx.dataRoot, ctx.realm, "durable");
-      return { ok: true, data: { tools, skills } };
+      // Ground truth: the realm's installed integrations (e.g. apple-reminders,
+      // apple-calendar) with their live status — so capabilities.list matches its
+      // own description ("tools, durable skills, and active integrations").
+      const integrations = listIntegrations(ctx.dataRoot, ctx.realm).map((r) => ({
+        name: r.name,
+        surface: r.surface,
+        status: r.status,
+        scopes: r.scopes,
+      }));
+      return { ok: true, data: { tools, skills, integrations } };
     } catch (e) {
       return wrapError("capabilities.list", e);
     }

@@ -9,6 +9,7 @@ import { defaultBaselinePath, loadBaseline } from "../eval/baseline.js";
 import { FakeAdapter } from "../model/adapters/fake.js";
 import { FakeJudge } from "../eval/judge.js";
 import { type Brief, buildBrief } from "../usermodel/brief.js";
+import { readDial } from "../onboarding/dial.js";
 import { type Realm } from "../realm.js";
 
 export interface PanelData {
@@ -18,6 +19,10 @@ export interface PanelData {
   proposals: { id: string; intent: string; disposition: string }[];
   ledger: LedgerEntry[];
   anticipation: Brief;
+  // Autonomy dial (control/dial.json) — capability -> level (A0-A5). Optional so
+  // callers/tests that build PanelData literals stay valid; gatherPanelData
+  // always populates it (empty array when dial.json is absent).
+  dial?: { capability: string; level: string }[];
 }
 
 export async function gatherPanelData(dataRoot: string, now: string, realm: Realm = "business"): Promise<PanelData> {
@@ -42,5 +47,6 @@ export async function gatherPanelData(dataRoot: string, now: string, realm: Real
     proposals,
     ledger: readLedger(dataRoot).slice(-50),
     anticipation: buildBrief(dataRoot, realm, now),
+    dial: readDial(dataRoot),
   };
 }

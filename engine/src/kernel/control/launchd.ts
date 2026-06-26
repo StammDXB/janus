@@ -80,3 +80,40 @@ export function uninstallLaunchdJob(args: { runner: LaunchctlRunner; home: strin
   args.runner.unload(p); // revert first
   if (existsSync(p)) rmSync(p);
 }
+
+// Pure renderer for the always-on panel daemon. Unlike renderLaunchdPlist (a
+// once-a-day cron via StartCalendarInterval), this is a supervised long-running
+// daemon: RunAtLoad starts it at login, KeepAlive restarts it if it ever exits —
+// so the loopback panel URL always responds and survives reboots. The job is
+// loopback-only (the `panel serve` command binds 127.0.0.1 and is token-gated).
+// ProgramArguments invoke: <node> <cli> panel serve --port <port> --data <dataRoot>.
+export function renderPanelDaemonPlist(args: {
+  execPath: string; cliPath: string; dataRoot: string; port: number;
+}): string {
+  const argv = [args.execPath, args.cliPath, "panel", "serve", "--port", String(args.port), "--data", args.dataRoot];
+  const argLines = argv.map((a) => `    <string>${a}</string>`).join("\n");
+  const logBase = join(args.dataRoot, "control", "panel.daemon");
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    "<dict>",
+    "  <key>Label</key>",
+    `  <string>${launchdLabel("panel")}</string>`,
+    "  <key>ProgramArguments</key>",
+    "  <array>",
+    argLines,
+    "  </array>",
+    "  <key>RunAtLoad</key>",
+    "  <true/>",
+    "  <key>KeepAlive</key>",
+    "  <true/>",
+    "  <key>StandardOutPath</key>",
+    `  <string>${logBase}.out.log</string>`,
+    "  <key>StandardErrorPath</key>",
+    `  <string>${logBase}.err.log</string>`,
+    "</dict>",
+    "</plist>",
+    "",
+  ].join("\n");
+}

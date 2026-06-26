@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 // Per-capability A0-A5 dial. A0 = full-gate/forbidden-at-AUTO, A1 = PROPOSE, A3 = AUTO.
@@ -35,4 +35,22 @@ export function writeDial(dataRoot: string, now: string): string {
   const dial = { version: 1, updated: now, capabilities: { ...DEFAULT_CAPABILITIES } };
   writeFileSync(p, JSON.stringify(dial, null, 2) + "\n");
   return p;
+}
+
+// Reader for the panel/control surfaces. Returns the dial as flat entries
+// (capability -> level). A missing or unparseable file yields [] — the dial is
+// declarative and the panel must degrade gracefully when onboarding has not
+// written it yet, rather than throwing on a fresh data root.
+export function readDial(dataRoot: string): { capability: string; level: string }[] {
+  try {
+    const parsed = JSON.parse(readFileSync(dialPath(dataRoot), "utf8")) as {
+      capabilities?: Record<string, string>;
+    };
+    return Object.entries(parsed.capabilities ?? {}).map(([capability, level]) => ({
+      capability,
+      level: String(level),
+    }));
+  } catch {
+    return [];
+  }
 }

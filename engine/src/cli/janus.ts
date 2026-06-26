@@ -47,7 +47,6 @@ import type { SkillTier } from "../kernel/skills/skill.js";
 import { reindexSkills, searchSkills } from "../kernel/skills/index-db.js";
 import { proposeSkill, applySkill } from "../kernel/skills/promote.js";
 import type { SkillEvalSpec } from "../kernel/skills/eval-spec.js";
-import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -60,12 +59,12 @@ import { activateIntegration, installIntegration, revokeIntegration } from "../k
 import { APPLE_REMINDERS_ARTIFACT, APPLE_CALENDAR_ARTIFACT } from "../kernel/integrations/apple.js";
 import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "../kernel/control/schedule.js";
 import { runScheduledJob } from "../kernel/control/scheduler.js";
-import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram } from "../kernel/control/launchd.js";
+import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist } from "../kernel/control/launchd.js";
 import { gatherPanelData } from "../kernel/panel/data.js";
 import { renderPanel } from "../kernel/panel/render.js";
 import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
 import { proposePanelLayout, applyPanelLayout } from "../kernel/panel/promote.js";
-import { generatePanelToken } from "../kernel/panel/server-core.js";
+import { resolvePanelToken, panelUrlPath } from "../kernel/panel/token.js";
 import { startPanelServer } from "../kernel/panel/server.js";
 import { makePanelChat } from "../kernel/panel/chat-binding.js";
 import { runPanelAction } from "../kernel/panel/actions.js";
@@ -1078,16 +1077,56 @@ export function buildProgram(): Command {
       const realm = resolveRealm(opts.realm);
       const port = parseInt(opts.port, 10);
       const now = () => new Date().toISOString();
-      const seed = randomBytes(16).toString("hex");
-      const token = generatePanelToken(seed);
+      // Stable, persisted token so the supervised panel keeps ONE URL across
+      // restarts (launchd KeepAlive re-execs this command — a random token would
+      // invalidate the operator's bookmark every restart).
+      const token = resolvePanelToken(dataRoot);
       const llm = buildGuardedPort(dataRoot, () => realm, "panel-chat");
       const auditorLlm = buildGuardedPort(dataRoot, () => realm, "panel-action");
       const chat = makePanelChat(dataRoot, realm, llm);
       const action = (name: string, a: unknown, n: string) =>
         runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
       const handle = await startPanelServer({ dataRoot, realm, port, token, chat, action, now });
+      // Write the live URL where the operator / launchd log can find it.
+      writeFileSync(panelUrlPath(dataRoot), handle.url + "\n");
       console.log(`Panel: ${handle.url}`);
       console.log(`loopback-only (127.0.0.1); token-protected; Ctrl-C to stop`);
+    });
+
+  panel.command("install")
+    .description("install + load the always-on panel daemon (launchd KeepAlive, loopback only)")
+    .option("--port <n>", "port to listen on", "7777")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const port = parseInt(opts.port, 10);
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:panel", now, async () => {
+        const { cliPath } = scheduleLaunchdProgram(repoRoot());
+        if (!existsSync(cliPath)) {
+          console.log("panel install requires a build — run: npm run build");
+          process.exitCode = 1;
+          return;
+        }
+        const plist = renderPanelDaemonPlist({ execPath: process.execPath, cliPath, dataRoot, port });
+        const p = installLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: "panel", plist });
+        appendLedger(dataRoot, { type: "panel-daemon-installed", detail: `port ${port}`, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
+        console.log(`panel daemon loaded: ${p}`);
+        console.log(`panel: http://127.0.0.1:${port}/?token=${resolvePanelToken(dataRoot)}`);
+      });
+    });
+
+  panel.command("uninstall")
+    .description("unload + remove the panel daemon launchd agent (revert)")
+    .option("--data <path>", "data root")
+    .action(async (opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      await withLock(dataRoot, "cli:panel", now, async () => {
+        uninstallLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: "panel" });
+        appendLedger(dataRoot, { type: "panel-daemon-uninstalled", detail: "panel", autonomyLevel: "OPERATOR" }, now);
+        console.log("panel daemon unloaded");
+      });
     });
 
   // ── goals command group ───────────────────────────────────────────────────
