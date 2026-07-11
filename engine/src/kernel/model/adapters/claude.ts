@@ -18,18 +18,7 @@ export class ClaudeAdapter implements LLMPort {
       prompt: lastUserContent,
       options: {
         ...(systemPrompt ? { systemPrompt } : {}),
-        model: this.model,
-        // Pure-completion brain: no agentic tools, no ambient Claude Code config.
-        // Janus orchestrates its own tools; the model layer is text-in / text-out.
-        // allowedTools:[] denies all tools; settingSources:[] prevents loading the
-        // user's ~/.claude skills/tools/hooks (isolation + correctness).
-        allowedTools: [],
-        settingSources: [],
-        // maxTurns counts tool-use round trips. With tools denied, a completion needs
-        // zero — but the model occasionally still emits a denied tool_use, which costs
-        // a round trip. Headroom lets it recover into a final text answer instead of
-        // tripping "Reached maximum number of turns". No tools => this cannot run away.
-        maxTurns: 8,
+        ...buildQueryOptions(this.model),
       },
     })) {
       if (message.type === "result") {
@@ -46,6 +35,21 @@ export class ClaudeAdapter implements LLMPort {
 
     return { text: resultText, model: this.model };
   }
+}
+
+// Pure-completion brain: no agentic tools, no ambient Claude Code config.
+// Janus orchestrates its own tools; the model layer is text-in / text-out.
+// tools:[] removes tool definitions from the model's context entirely — the
+// model is never told tools exist, so it never emits a tool_use to deny.
+// allowedTools (the auto-approval knob) is the WRONG knob: it still advertises
+// tools and lets the model call them, just without a permission prompt.
+// settingSources:[] prevents loading the user's ~/.claude skills/tools/hooks
+// (isolation + correctness). maxTurns: with no tools advertised, a completion
+// needs zero tool-use round trips — 2 is headroom, not tool-denial recovery.
+export function buildQueryOptions(
+  model: string,
+): { model: string; tools: []; settingSources: []; maxTurns: number } {
+  return { model, tools: [], settingSources: [], maxTurns: 2 };
 }
 
 export function buildPrompt(req: CompleteRequest): string {

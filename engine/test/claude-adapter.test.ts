@@ -6,7 +6,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
 }));
 
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { ClaudeAdapter, buildPrompt } from "../src/kernel/model/adapters/claude.js";
+import { ClaudeAdapter, buildPrompt, buildQueryOptions } from "../src/kernel/model/adapters/claude.js";
 
 const mockQuery = vi.mocked(query);
 
@@ -39,9 +39,19 @@ describe("ClaudeAdapter", () => {
     });
     await new ClaudeAdapter().complete(baseReq);
     const opts = (mockQuery.mock.calls[0][0] as { options: Record<string, unknown> }).options;
-    expect(opts.allowedTools).toEqual([]);
+    expect(opts.tools).toEqual([]);
     expect(opts.settingSources).toEqual([]);
     expect(opts.maxTurns).toBeGreaterThan(1);
+  });
+});
+
+describe("buildQueryOptions — advertises no tools to the model context", () => {
+  it("removes tools from context via tools:[], not the allowedTools auto-approval knob", () => {
+    const opts = buildQueryOptions("claude-opus-4-8");
+    expect(opts.tools).toEqual([]);
+    expect("allowedTools" in opts).toBe(false);
+    expect(opts.maxTurns).toBe(2);
+    expect(opts.settingSources).toEqual([]);
   });
 });
 
