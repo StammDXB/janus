@@ -10,7 +10,7 @@ import { initData } from "./init.js";
 import { isEntrypoint } from "./is-entrypoint.js";
 import { ClaudeAdapter } from "../kernel/model/adapters/claude.js";
 import { makePolicyRouter } from "../kernel/model/router.js";
-import { loadModelPolicy } from "../kernel/model/policy.js";
+import { loadModelPolicy, assertJudgeWorkerSeparation } from "../kernel/model/policy.js";
 import { rememberMemory } from "../kernel/memory/remember.js";
 import { retrieveMemory } from "../kernel/memory/retrieve.js";
 import { reflectMemory } from "../kernel/memory/reflect.js";
@@ -378,8 +378,11 @@ export function buildProgram(): Command {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const tiers: EvalTier[] = opts.live ? ["deterministic", "live"] : ["deterministic"];
       // One guarded port for both worker and judge (killswitch/budget/realm-guarded);
-      // separation is by task class (chat/task -> sonnet, judge -> opus), asserted by
-      // assertJudgeWorkerSeparation at eval startup, not by separate adapter instances.
+      // separation is by task class (chat/task -> sonnet, judge -> opus). Enforce that on
+      // the ON-DISK policy at eval startup — not a compile-time constant — so an edit to
+      // control/model-policy.json that collapses judge into the worker tier (the
+      // self-preference failure mode) fails the gate here before any live judging runs.
+      assertJudgeWorkerSeparation(loadModelPolicy(dataRoot));
       const livePort = opts.live ? buildGuardedPort(dataRoot, () => "business", "eval-live") : undefined;
       const ctx = {
         llm: livePort ?? new FakeAdapter("(deterministic tier: model unused)"),

@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { formatEvalReport, buildProgram } from "../src/cli/janus.js";
 import { gradeAgainstBaseline } from "../src/kernel/eval/runner.js";
 import type { EvalResult } from "../src/kernel/eval/types.js";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -55,6 +55,23 @@ describe("janus eval command (deterministic tier, no network)", () => {
     const { loadBaseline } = await import("../src/kernel/eval/baseline.js");
     const written = loadBaseline(baseline);
     expect(Object.keys(written).length).toBe(22);
+    process.exitCode = prevExit;
+  }, 60_000);
+
+  it("throws at eval startup when the on-disk policy collapses judge into a worker tier", async () => {
+    const prevExit = process.exitCode;
+    const dir = mkdtempSync(join(tmpdir(), "janus-eval-collapse-"));
+    mkdirSync(join(dir, "control"), { recursive: true });
+    // judge collapsed onto the sonnet worker tier (== chat/task) — the self-preference
+    // failure mode. The eval action must refuse to run against such a policy.
+    writeFileSync(
+      join(dir, "control", "model-policy.json"),
+      JSON.stringify({ classes: { judge: { model: "claude-sonnet-5" } } }) + "\n",
+    );
+    const program = buildProgram();
+    await expect(
+      program.parseAsync(["node", "janus", "eval", "--data", dir]),
+    ).rejects.toThrow(/assertJudgeWorkerSeparation|judge model/i);
     process.exitCode = prevExit;
   }, 60_000);
 
