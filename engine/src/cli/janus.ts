@@ -1127,10 +1127,10 @@ export function buildProgram(): Command {
       const token = resolvePanelToken(dataRoot);
       const llm = buildGuardedPort(dataRoot, () => realm, "panel-chat");
       const auditorLlm = buildGuardedPort(dataRoot, () => realm, "panel-action");
-      const chat = makePanelChat(dataRoot, realm, llm);
+      const chatApi = makePanelChat(dataRoot, realm, llm);
       const action = (name: string, a: unknown, n: string) =>
         runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
-      const handle = await startPanelServer({ dataRoot, realm, port, token, chat, action, now });
+      const handle = await startPanelServer({ dataRoot, realm, port, token, chat: chatApi.send, chatApi, action, now });
       // Write the live URL where the operator / launchd log can find it.
       writeFileSync(panelUrlPath(dataRoot), handle.url + "\n");
       console.log(`Panel: ${handle.url}`);

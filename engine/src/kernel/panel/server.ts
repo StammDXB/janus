@@ -2,15 +2,17 @@ import * as http from "node:http";
 import type * as net from "node:net";
 import type { Realm } from "../realm.js";
 import { handlePanelRequest, type PanelServerCtx } from "./server-core.js";
+import type { PanelChatApi } from "./chat-binding.js";
 
 export interface StartPanelServerArgs {
   dataRoot: string;
   realm: Realm;
   port: number;
   token: string;
-  chat: (msg: string, now: string) => Promise<{ reply: string; model: string }>;
+  chat: (msg: string, now: string) => Promise<{ reply: string; model: string; threadId?: string }>;
   action: (name: string, args: unknown, now: string) => Promise<{ ok: boolean; detail?: string }>;
   now?: () => string;
+  chatApi?: PanelChatApi;
 }
 
 export interface PanelServerHandle {
@@ -34,10 +36,10 @@ function parseBody(raw: string): unknown {
 }
 
 export async function startPanelServer(args: StartPanelServerArgs): Promise<PanelServerHandle> {
-  const { dataRoot, realm, port, token, chat, action } = args;
+  const { dataRoot, realm, port, token, chat, action, chatApi } = args;
   const nowFn = args.now ?? (() => new Date().toISOString());
 
-  const ctx: PanelServerCtx = { dataRoot, realm, token, now: nowFn, chat, action };
+  const ctx: PanelServerCtx = { dataRoot, realm, token, now: nowFn, chat, action, chatApi };
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");

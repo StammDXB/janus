@@ -11,6 +11,8 @@ export interface ChatSessionArgs {
   dataRoot: string;
   realm: Realm;
   llm: LLMPort;
+  initialHistory?: Message[]; // hydration — e.g. reopening a persisted thread
+  onTurn?: (t: { user: string; assistant: string; now: string }) => Promise<void>;
 }
 
 export interface SendResult {
@@ -34,12 +36,14 @@ export class ChatSession {
   private realm: Realm;
   private llm: LLMPort;
   private history: Message[];
+  private onTurn?: (t: { user: string; assistant: string; now: string }) => Promise<void>;
 
   constructor(args: ChatSessionArgs) {
     this.dataRoot = args.dataRoot;
     this.realm = args.realm;
     this.llm = args.llm;
-    this.history = [];
+    this.history = args.initialHistory ? [...args.initialHistory] : [];
+    this.onTurn = args.onTurn;
   }
 
   getRealm(): Realm {
@@ -83,6 +87,10 @@ export class ChatSession {
       { role: "user", content: userText },
       { role: "assistant", content: out.text },
     ];
+
+    if (this.onTurn) {
+      await this.onTurn({ user: userText, assistant: out.text, now });
+    }
 
     return { reply: out.text, model: out.model };
   }

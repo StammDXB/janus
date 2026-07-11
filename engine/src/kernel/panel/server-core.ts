@@ -4,6 +4,7 @@ import type { Realm } from "../realm.js";
 import { layoutPath, parseLayout, DEFAULT_LAYOUT } from "./layout.js";
 import { gatherPanelData } from "./data.js";
 import { renderLivePanel } from "./render-live.js";
+import type { PanelChatApi } from "./chat-binding.js";
 
 export interface PanelRequest {
   method: string;
@@ -23,8 +24,9 @@ export interface PanelServerCtx {
   realm: Realm;
   token: string;
   now: () => string;
-  chat: (msg: string, now: string) => Promise<{ reply: string; model: string }>;
+  chat: (msg: string, now: string) => Promise<{ reply: string; model: string; threadId?: string }>;
   action: (name: string, args: unknown, now: string) => Promise<{ ok: boolean; detail?: string }>;
+  chatApi?: PanelChatApi;
 }
 
 const FORBIDDEN: PanelResponse = {
@@ -82,7 +84,28 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
   if (method === "POST" && path === "/api/chat") {
     const b = req.body as { message: string };
     const r = await ctx.chat(b.message, ctx.now());
-    return { status: 200, contentType: "application/json", body: JSON.stringify({ reply: r.reply }) };
+    return { status: 200, contentType: "application/json", body: JSON.stringify({ reply: r.reply, threadId: r.threadId }) };
+  }
+
+  if (method === "GET" && path === "/api/chat") {
+    if (!ctx.chatApi) return NOT_FOUND;
+    return { status: 200, contentType: "application/json", body: JSON.stringify(ctx.chatApi.getActive()) };
+  }
+
+  if (method === "POST" && path === "/api/chat/new") {
+    if (!ctx.chatApi) return NOT_FOUND;
+    return { status: 200, contentType: "application/json", body: JSON.stringify(ctx.chatApi.newThread(ctx.now())) };
+  }
+
+  if (method === "GET" && path === "/api/chat/threads") {
+    if (!ctx.chatApi) return NOT_FOUND;
+    return { status: 200, contentType: "application/json", body: JSON.stringify({ threads: ctx.chatApi.listThreads() }) };
+  }
+
+  if (method === "POST" && path === "/api/chat/open") {
+    if (!ctx.chatApi) return NOT_FOUND;
+    const b = req.body as { id: string };
+    return { status: 200, contentType: "application/json", body: JSON.stringify(ctx.chatApi.openThread(b.id)) };
   }
 
   return NOT_FOUND;

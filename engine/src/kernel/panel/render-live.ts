@@ -101,9 +101,12 @@ code{background:#0d1320;padding:1px 5px;border-radius:5px}
 .operator-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 button{background:#1f2b3e;border:1px solid #2d3f5a;color:var(--ink);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13px}
 button:hover{background:#253650}
-.chat-header{padding:14px 16px;border-bottom:1px solid #222b38;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.chat-header{padding:14px 16px;border-bottom:1px solid #222b38;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:8px}
 .chat-header h2{margin:0;font-size:14px;font-weight:600;letter-spacing:.2px}
 .chat-header .chat-realm{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.chat-header-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+#thread-picker{background:#0d1320;border:1px solid #222b38;color:var(--ink);border-radius:6px;padding:4px 6px;font-size:12px;max-width:160px}
+#new-chat-btn{padding:4px 10px;font-size:12px}
 #chatlog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
 .chat-welcome{color:var(--muted);font-size:13px;line-height:1.6;padding:12px 14px;background:var(--card);border:1px solid #222b38;border-radius:10px;align-self:flex-start;max-width:90%}
 .chat-footer{padding:12px;border-top:1px solid #222b38;display:flex;gap:8px;flex-shrink:0}
@@ -335,6 +338,97 @@ document.getElementById("chatinput").addEventListener("keydown", function(evt) {
   }
 });
 
+// Chat persistence — thread hydration, new-chat, reopen. Message bodies are
+// always set via textContent (never innerHTML) — model- and corpus-derived
+// text must not be interpreted as markup.
+function renderChatMessage(role, content) {
+  var el = document.createElement("div");
+  el.className = "msg " + (role === "user" ? "user" : "janus");
+  el.textContent = content;
+  return el;
+}
+
+var WELCOME_HTML = '<div class="chat-welcome">Ask me anything, or tell me to do something &mdash; I can use your tools (skills, reminders, calendar, your goals).</div>';
+
+// Always clears and rebuilds #chatlog — used whenever the active thread
+// changes underneath us (new chat, reopen).
+function replaceThreadLog(messages) {
+  var log = document.getElementById("chatlog");
+  if (!log) return;
+  log.innerHTML = "";
+  if (!messages || messages.length === 0) {
+    log.innerHTML = WELCOME_HTML;
+    return;
+  }
+  messages.forEach(function(m) { log.appendChild(renderChatMessage(m.role, m.content)); });
+  log.scrollTop = log.scrollHeight;
+}
+
+async function loadActiveThread() {
+  try {
+    const res = await fetch("/api/chat?token=" + TOKEN);
+    if (!res.ok) return;
+    const d = await res.json();
+    if (d.messages && d.messages.length > 0) replaceThreadLog(d.messages); // else keep the static welcome
+  } catch (_) { /* network errors are non-fatal */ }
+}
+
+async function refreshThreadPicker() {
+  var picker = document.getElementById("thread-picker");
+  if (!picker) return;
+  try {
+    const res = await fetch("/api/chat/threads?token=" + TOKEN);
+    if (!res.ok) return;
+    const d = await res.json();
+    picker.innerHTML = '<option value="">Threads&hellip;</option>';
+    (d.threads || []).forEach(function(t) {
+      var opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = (t.preview || "(empty)") + " \\u00b7 " + t.count;
+      picker.appendChild(opt);
+    });
+  } catch (_) { /* network errors are non-fatal */ }
+}
+
+var newChatBtn = document.getElementById("new-chat-btn");
+if (newChatBtn) {
+  newChatBtn.addEventListener("click", async function() {
+    try {
+      await fetch("/api/chat/new?token=" + TOKEN, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      replaceThreadLog([]);
+      await refreshThreadPicker();
+    } catch (_) {
+      showToast("Couldn't start a new chat", false);
+    }
+  });
+}
+
+var threadPicker = document.getElementById("thread-picker");
+if (threadPicker) {
+  threadPicker.addEventListener("change", async function() {
+    var id = threadPicker.value;
+    if (!id) return;
+    try {
+      const res = await fetch("/api/chat/open?token=" + TOKEN, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: id }),
+      });
+      const d = await res.json();
+      replaceThreadLog(d.messages);
+    } catch (_) {
+      showToast("Couldn't reach Janus", false);
+    }
+  });
+}
+
+loadActiveThread();
+refreshThreadPicker();
+
 refreshState();
 setInterval(refreshState, 4000);
 `;
@@ -358,7 +452,7 @@ export function renderLivePanel(layout: PanelLayout, data: PanelData, token: str
     operatorActions,
     "</div>",
     "<div id=\"chat\">",
-    `<div class="chat-header"><h2>Chat with Janus</h2>${chatRealmHtml}</div>`,
+    `<div class="chat-header"><h2>Chat with Janus</h2>${chatRealmHtml}<div class="chat-header-actions"><select id="thread-picker"><option value="">Threads&hellip;</option></select><button id="new-chat-btn">New chat</button></div></div>`,
     "<div id=\"chatlog\">",
     `<div class="chat-welcome">${welcomeMsg}</div>`,
     "</div>",

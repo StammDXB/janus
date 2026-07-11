@@ -154,4 +154,56 @@ describe("ChatSession", () => {
     expect(captured[1].messages[2].role).toBe("user");
     expect(captured[1].messages[2].content).toBe("second");
   });
+
+  // ── initialHistory (reopen-thread hydration) ───────────────────────────
+
+  it("initialHistory seeds history and is included in the first send()", async () => {
+    const captured: CompleteRequest[] = [];
+    const spy = {
+      complete: async (r: CompleteRequest) => {
+        captured.push({ ...r, messages: [...r.messages] });
+        return { text: "pong", model: "fake" };
+      },
+    };
+    const session = new ChatSession({
+      dataRoot,
+      realm: "business",
+      llm: spy,
+      initialHistory: [
+        { role: "user", content: "old question" },
+        { role: "assistant", content: "old answer" },
+      ],
+    });
+
+    expect(session.getHistory()).toHaveLength(2); // hydrated before any send()
+
+    await session.send("new question", NOW);
+
+    expect(captured[0].messages[0]).toEqual({ role: "user", content: "old question" });
+    expect(captured[0].messages[1]).toEqual({ role: "assistant", content: "old answer" });
+    expect(captured[0].messages[2]).toEqual({ role: "user", content: "new question" });
+    expect(session.getHistory()).toHaveLength(4);
+  });
+
+  // ── onTurn hook (per-turn side effect, consumed by memory writes) ──────
+
+  it("onTurn is awaited with {user, assistant, now} after history updates, before send() returns", async () => {
+    const llm = new FakeAdapter("pong");
+    const calls: { user: string; assistant: string; now: string }[] = [];
+    const session = new ChatSession({
+      dataRoot,
+      realm: "business",
+      llm,
+      onTurn: async (t) => { calls.push(t); },
+    });
+
+    await session.send("hi", NOW);
+
+    expect(calls).toEqual([{ user: "hi", assistant: "pong", now: NOW }]);
+  });
+
+  it("onTurn is optional — send() works fine when it is omitted", async () => {
+    const session = new ChatSession({ dataRoot, realm: "business", llm: new FakeAdapter("pong") });
+    await expect(session.send("hi", NOW)).resolves.toEqual({ reply: "pong", model: "fake" });
+  });
 });

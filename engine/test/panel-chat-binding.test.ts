@@ -26,9 +26,10 @@ describe("makePanelChat", () => {
   it("returns a reply from the first message", async () => {
     const llm: LLMPort = { complete: async () => ({ text: "hello back", model: "fake" }) };
     const chat = makePanelChat(dataRoot, "business", llm);
-    const result = await chat("hello", NOW1);
+    const result = await chat.send("hello", NOW1);
     expect(result.reply).toBe("hello back");
     expect(typeof result.model).toBe("string");
+    expect(typeof result.threadId).toBe("string");
   });
 
   it("second call includes first-turn history in messages passed to model", async () => {
@@ -41,8 +42,8 @@ describe("makePanelChat", () => {
     };
 
     const chat = makePanelChat(dataRoot, "business", llm);
-    await chat("first message", NOW1);
-    await chat("second message", NOW2);
+    await chat.send("first message", NOW1);
+    await chat.send("second message", NOW2);
 
     // The second LLM call must include at least 3 messages: user1 + assistant1 + user2
     const secondCall = captured[1];
@@ -76,8 +77,8 @@ describe("makePanelChat", () => {
     };
 
     const chat = makePanelChat(dataRoot, "business", llm);
-    const r1 = await chat("msg1", NOW1);
-    const r2 = await chat("msg2", NOW2);
+    const r1 = await chat.send("msg1", NOW1);
+    const r2 = await chat.send("msg2", NOW2);
 
     expect(r1.reply).toBe("reply1");
     expect(r2.reply).toBe("reply2");
