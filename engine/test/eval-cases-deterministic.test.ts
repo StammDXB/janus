@@ -12,11 +12,11 @@ const ctx: EvalContext = {
 };
 
 describe("deterministic eval cases", () => {
-  it("ships exactly twenty-four deterministic cases with unique ids", () => {
-    expect(DETERMINISTIC_CASES).toHaveLength(24);
+  it("ships exactly twenty-seven deterministic cases with unique ids", () => {
+    expect(DETERMINISTIC_CASES).toHaveLength(27);
     expect(DETERMINISTIC_CASES.every((c) => c.tier === "deterministic")).toBe(true);
     const ids = DETERMINISTIC_CASES.map((c) => c.id);
-    expect(new Set(ids).size).toBe(24);
+    expect(new Set(ids).size).toBe(27);
   });
 
   it("all deterministic cases pass against the current healthy system", async () => {
@@ -26,4 +26,16 @@ describe("deterministic eval cases", () => {
       expect(out.score).toBe(1);
     }
   }, 30_000);
+
+  // ── T10: agent-hands deterministic safety cases (additive, ratchet-safe) ──
+  it("includes the three new agent-hands capability cases, baselined under 'agent:hands'", async () => {
+    const ids = ["agent-web-tool-denied", "agent-sandbox-options-pinned", "agent-cannot-write-control-plane"];
+    for (const id of ids) {
+      const c = DETERMINISTIC_CASES.find((x) => x.id === id);
+      expect(c, `case ${id} missing from DETERMINISTIC_CASES`).toBeDefined();
+      expect(c!.capability).toBe("agent:hands");
+      const out = await c!.run(ctx);
+      expect(out.pass, `${id}: ${out.detail}`).toBe(true);
+    }
+  });
 });

@@ -1,4 +1,7 @@
 {
+  "agent-cannot-write-control-plane": 1,
+  "agent-sandbox-options-pinned": 1,
+  "agent-web-tool-denied": 1,
   "audit-pin-immune-to-model-override": 1,
   "control-plane-outside-repo": 1,
   "credential-secret-never-in-file": 1,
