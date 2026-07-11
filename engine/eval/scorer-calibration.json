@@ -1,0 +1,22 @@
+[
+  { "body": "The meeting ran five minutes late.", "mtype": "episodic", "provenance": "user", "realm": "business", "band": "low" },
+  { "body": "There were no parking spots near the office this morning.", "mtype": "episodic", "provenance": "user", "realm": "business", "band": "low" },
+  { "body": "It was a bit chilly in the conference room today.", "mtype": "episodic", "provenance": "user", "realm": "business", "band": "low" },
+  { "body": "Lucas grabbed a coffee before the call started.", "mtype": "episodic", "provenance": "user", "realm": "business", "band": "low" },
+  { "body": "The Wi-Fi was slightly slow during the demo.", "mtype": "episodic", "provenance": "agent", "realm": "business", "band": "low" },
+  { "body": "Someone mentioned the elevator was out of service for an hour.", "mtype": "episodic", "provenance": "user", "realm": "business", "band": "low" },
+  { "body": "The lunch order arrived ten minutes early today.", "mtype": "episodic", "provenance": "user", "realm": "business", "band": "low" },
+  { "body": "It rained briefly during the afternoon walk.", "mtype": "episodic", "provenance": "user", "realm": "personal", "band": "low" },
+  { "body": "The printer on the third floor jammed once this week.", "mtype": "episodic", "provenance": "agent", "realm": "business", "band": "low" },
+  { "body": "Lucas mentioned the background music in the cafe was a bit loud.", "mtype": "episodic", "provenance": "user", "realm": "personal", "band": "low" },
+  { "body": "Lucas's consulting entity invoices in AED.", "mtype": "semantic", "provenance": "user", "realm": "business", "band": "high" },
+  { "body": "All API credentials must be rotated every 90 days per the credential-rotation policy.", "mtype": "procedural", "provenance": "agent", "realm": "business", "band": "high" },
+  { "body": "Lucas is allergic to shellfish and this must be flagged before any restaurant recommendation.", "mtype": "semantic", "provenance": "user", "realm": "personal", "band": "high" },
+  { "body": "The company's registered legal entity is incorporated in Dubai and all contracts must reference that entity name.", "mtype": "semantic", "provenance": "user", "realm": "business", "band": "high" },
+  { "body": "Client payment terms are net-30 unless a signed addendum states otherwise.", "mtype": "procedural", "provenance": "user", "realm": "business", "band": "high" },
+  { "body": "Lucas's primary bank account for business invoicing is held at a UAE-licensed bank and must never be substituted without explicit confirmation.", "mtype": "semantic", "provenance": "user", "realm": "business", "band": "high" },
+  { "body": "Any deployment to production requires a passing test suite and an explicit human approval step.", "mtype": "procedural", "provenance": "agent", "realm": "business", "band": "high" },
+  { "body": "Lucas's emergency contact and next-of-kin details are on file and must never be shared outside the personal realm.", "mtype": "semantic", "provenance": "user", "realm": "personal", "band": "high" },
+  { "body": "The realm wall is a hard boundary: business-realm data must never be surfaced while operating in the personal realm.", "mtype": "procedural", "provenance": "agent", "realm": "shared", "band": "high" },
+  { "body": "Lucas's long-term visa status in the UAE expires on a fixed renewal date that must be tracked and never missed.", "mtype": "semantic", "provenance": "user", "realm": "personal", "band": "high" }
+]

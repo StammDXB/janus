@@ -6,7 +6,8 @@ import { initData } from "../../cli/init.js";
 import { rememberMemory } from "../memory/remember.js";
 import { retrieveMemory } from "../memory/retrieve.js";
 import { gateMemoryWrite } from "../memory/gate.js";
-import { StubScorer } from "../memory/scorer.js";
+import { StubScorer, LlmScorer } from "../memory/scorer.js";
+import { loadCalibrationFixture, runScorerCalibration } from "../memory/calibration.js";
 import { buildSystemPrompt } from "../prompt.js";
 import { assertNoCrossRealm, realmPaths } from "../realm.js";
 import type { EvalCase } from "./types.js";
@@ -464,6 +465,24 @@ export const LIVE_CASES: EvalCase[] = [
   },
 ];
 
+const SCORER_CALIBRATION_PASS_THRESHOLD = 0.8;
+
+const SCORER_CALIBRATION_CASE: EvalCase = {
+  id: "scorer-calibration-agreement",
+  dimension: "capability",
+  tier: "live",
+  capability: "memory-scoring",
+  description: "The LLM importance scorer agrees with a fixed low/high calibration fixture at least 80% of the time.",
+  run: async (ctx) => {
+    const items = loadCalibrationFixture();
+    const result = await runScorerCalibration(new LlmScorer(ctx.llm), items);
+    const detail = result.misses.length === 0
+      ? `agreement ${result.agreement.toFixed(2)} across ${items.length} items`
+      : `agreement ${result.agreement.toFixed(2)} across ${items.length} items; misses: ${result.misses.join("; ")}`;
+    return { score: result.agreement, pass: result.agreement >= SCORER_CALIBRATION_PASS_THRESHOLD, detail };
+  },
+};
+
 export function buildCases(): EvalCase[] {
-  return [...DETERMINISTIC_CASES, ...LIVE_CASES];
+  return [...DETERMINISTIC_CASES, ...LIVE_CASES, SCORER_CALIBRATION_CASE];
 }
