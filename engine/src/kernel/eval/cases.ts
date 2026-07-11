@@ -25,7 +25,7 @@ import { makeGovernedPort } from "../control/governed-port.js";
 import { engagePause } from "../control/killswitch.js";
 import { DEFAULT_BUDGET } from "../control/budget.js";
 import { FakeAdapter } from "../model/adapters/fake.js";
-import { readLedger } from "../control/ledger.js";
+import { readLedger, setLedgerKeychain } from "../control/ledger.js";
 import { makeRealmModelGuard, PersonalRealmCloudWallError } from "../model/realm-guard.js";
 import { makePinGuard } from "../model/pin-guard.js";
 import { makePolicyRouter, resolveModel } from "../model/router.js";
@@ -53,6 +53,10 @@ export async function withFixture<T>(fn: (dataRoot: string) => Promise<T>): Prom
   const prevControlHome = process.env.JANUS_CONTROL_HOME;
   const fixtureControlHome = mkdtempSync(join(tmpdir(), "janus-eval-ctrl-"));
   process.env.JANUS_CONTROL_HOME = fixtureControlHome;
+  // Ledger HMAC anchor (Task 10): scope the keychain the same way as the
+  // control home, so `janus eval` never touches the real macOS Keychain and
+  // an eval case's ledger appends never bleed a key across fixtures.
+  const prevKeychain = setLedgerKeychain(new InMemoryKeychain());
   initData(dataRoot);
   try {
     return await fn(dataRoot);
@@ -62,6 +66,7 @@ export async function withFixture<T>(fn: (dataRoot: string) => Promise<T>): Prom
     } else {
       process.env.JANUS_CONTROL_HOME = prevControlHome;
     }
+    setLedgerKeychain(prevKeychain);
     rmSync(fixtureControlHome, { recursive: true, force: true });
     rmSync(dataRoot, { recursive: true, force: true });
   }

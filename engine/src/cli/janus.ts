@@ -35,7 +35,7 @@ import { makeEpisodicOnTurn } from "../kernel/memory/episode.js";
 import type { Realm } from "../kernel/realm.js";
 import { withLock } from "../kernel/control/lock.js";
 import { engagePause, releasePause, isPaused } from "../kernel/control/killswitch.js";
-import { readLedger, verifyLedger } from "../kernel/control/ledger.js";
+import { readLedger, verifyLedger, setLedgerKeychain } from "../kernel/control/ledger.js";
 import { loadControlConfig } from "../kernel/control/config.js";
 import { dayKey, loadDailySpend } from "../kernel/control/budget.js";
 import { forgetMemory, supersedeMemory, ProtectedMemoryError } from "../kernel/memory/correct.js";
@@ -1588,6 +1588,10 @@ async function runChatLoop(
 
 const isMain = isEntrypoint(import.meta.url, process.argv[1]);
 if (isMain) {
+  // Ledger HMAC anchor (Task 10): wire the real macOS Keychain once, only
+  // for the actual CLI process (never on import) — same quarantine pattern
+  // as the per-call-site `new MacKeychain()` used for credentials above.
+  setLedgerKeychain(new MacKeychain());
   buildProgram().parseAsync(process.argv).catch((err: unknown) => {
     if (process.env.DEBUG) {
       console.error(err);
