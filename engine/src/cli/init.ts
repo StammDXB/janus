@@ -17,7 +17,8 @@ const REALM_DIRS = [
   "memory/shared/core", "memory/shared/recall", "memory/shared/archival",
   "realms/business", "realms/personal",
   "control", "control/proposals",
-  "control/credentials/business", "control/credentials/personal",
+  // Credentials live in the control home (~/.janus/control/credentials), created
+  // on demand by control/credentials.ts — NOT under the agent-writable data root.
   "outbox/business", "outbox/personal",
   "integrations/business", "integrations/personal",
   "control/schedule",
