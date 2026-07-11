@@ -25,6 +25,32 @@ describe("ClaudeAdapter", () => {
     expect(res.model).toBe("claude-opus-4-8");
   });
 
+  it("maps SDK usage (snake_case) and total_cost_usd onto CompleteResult", async () => {
+    mockQuery.mockImplementation(async function* () {
+      yield {
+        type: "result",
+        subtype: "success",
+        result: "hi",
+        total_cost_usd: 0.0456,
+        usage: {
+          input_tokens: 12,
+          output_tokens: 34,
+          cache_read_input_tokens: 5,
+          cache_creation_input_tokens: 6,
+        },
+      };
+    });
+    const adapter = new ClaudeAdapter();
+    const res = await adapter.complete(baseReq);
+    expect(res.costUSD).toBe(0.0456);
+    expect(res.usage).toEqual({
+      inputTokens: 12,
+      outputTokens: 34,
+      cacheReadInputTokens: 5,
+      cacheCreationInputTokens: 6,
+    });
+  });
+
   it("throws when no success result is yielded, surfacing the subtype", async () => {
     mockQuery.mockImplementation(async function* () {
       yield { type: "result", subtype: "error_max_turns" };

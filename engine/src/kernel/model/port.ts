@@ -17,9 +17,18 @@ export interface CompleteRequest {
   caps?: Capabilities;
 }
 
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadInputTokens: number;
+  cacheCreationInputTokens: number;
+}
+
 export interface CompleteResult {
   text: string;
   model: string;
+  usage?: TokenUsage;   // real SDK usage when available
+  costUSD?: number;     // real billed cost when available
 }
 
 export interface LLMPort {

@@ -42,7 +42,7 @@ describe("panel dial card (dial.json as a live source)", () => {
   it("renderLivePanel includes the dial card rendering when dial data is present", () => {
     const data: PanelData = {
       killswitch: { paused: false, reason: "" },
-      budget: { day: NOW.slice(0, 10), calls: 0, callCap: 300, tokens: 0, tokenCap: 5_000_000 },
+      budget: { day: NOW.slice(0, 10), calls: 0, callCap: 300, tokens: 0, tokenCap: 5_000_000, costUSD: 0 },
       coverage: { coverageRatio: 1, passRate: 1, pass: true, caseCount: 14 },
       proposals: [],
       ledger: [],

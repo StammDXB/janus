@@ -14,7 +14,7 @@ import { type Realm } from "../realm.js";
 
 export interface PanelData {
   killswitch: { paused: boolean; reason: string };
-  budget: { day: string; calls: number; callCap: number; tokens: number; tokenCap: number };
+  budget: { day: string; calls: number; callCap: number; tokens: number; tokenCap: number; costUSD: number };
   coverage: { coverageRatio: number; passRate: number; pass: boolean; caseCount: number };
   proposals: { id: string; intent: string; disposition: string }[];
   ledger: LedgerEntry[];
@@ -42,7 +42,7 @@ export async function gatherPanelData(dataRoot: string, now: string, realm: Real
 
   return {
     killswitch: { paused: isPaused(dataRoot), reason: pauseReason(dataRoot) },
-    budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap },
+    budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap, costUSD: spend.costUSD },
     coverage: { coverageRatio: verdict.coverageRatio, passRate: verdict.passRate, pass: verdict.pass, caseCount: results.length },
     proposals,
     ledger: readLedger(dataRoot).slice(-50),

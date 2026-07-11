@@ -24,7 +24,12 @@ function renderKillswitch(d: PanelData, title: string): string {
 
 function renderBudget(d: PanelData, title: string): string {
   const b = d.budget;
-  return card(title, `<p class="big">${b.calls} / ${b.callCap} calls</p><p class="muted">${b.tokens} / ${b.tokenCap} tokens · ${escapeHtml(b.day)}</p>`);
+  return card(
+    title,
+    `<p class="big">${b.calls} / ${b.callCap} calls</p>` +
+      `<p class="muted">${b.tokens} / ${b.tokenCap} tokens · ${escapeHtml(b.day)}</p>` +
+      `<p class="muted">$${b.costUSD.toFixed(4)} today (real)</p>`,
+  );
 }
 
 function renderCoverage(d: PanelData, title: string): string {

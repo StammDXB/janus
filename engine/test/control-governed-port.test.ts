@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeGovernedPort } from "../src/kernel/control/governed-port.js";
 import { FakeAdapter } from "../src/kernel/model/adapters/fake.js";
+import type { LLMPort } from "../src/kernel/model/port.js";
 import { readLedger } from "../src/kernel/control/ledger.js";
 import { engagePause, KillswitchEngagedError } from "../src/kernel/control/killswitch.js";
 import { loadDailySpend, recordSpend, DEFAULT_BUDGET, BudgetExceededError } from "../src/kernel/control/budget.js";
@@ -23,6 +24,32 @@ describe("BC9+BC8 GovernedPort", () => {
     expect(loadDailySpend(dir, "2026-06-22").calls).toBe(1);
     const calls = readLedger(dir).filter((e) => e.type === "model-call");
     expect(calls).toHaveLength(1);
+  });
+
+  it("meters real SDK usage/cost when the inner port reports them, not chars/4", async () => {
+    const inner: LLMPort = {
+      complete: async () => ({
+        text: "hi",
+        model: "m",
+        usage: { inputTokens: 1000, outputTokens: 500, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+        costUSD: 0.0123,
+      }),
+    };
+    const port = makeGovernedPort({ inner, dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "t" });
+    await port.complete(req);
+    expect(loadDailySpend(dir, "2026-06-22").tokens).toBe(1500);
+    expect(loadDailySpend(dir, "2026-06-22").costUSD).toBeCloseTo(0.0123);
+    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    expect(calls[0].detail).toContain("real");
+  });
+
+  it("falls back to estimateTokens when the inner port reports no usage", async () => {
+    const port = makeGovernedPort({ inner: new FakeAdapter("pong"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "t" });
+    await port.complete(req);
+    expect(loadDailySpend(dir, "2026-06-22").tokens).toBeGreaterThan(0);
+    expect(loadDailySpend(dir, "2026-06-22").costUSD).toBe(0);
+    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    expect(calls[0].detail).toContain("estimated");
   });
 
   it("hard-aborts with KillswitchEngagedError when paused, before delegating", async () => {

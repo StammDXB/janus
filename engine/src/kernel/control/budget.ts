@@ -16,6 +16,7 @@ export const DEFAULT_BUDGET: BudgetConfig = {
 export interface DailySpend {
   calls: number;
   tokens: number;
+  costUSD: number;
 }
 
 export class BudgetExceededError extends Error {
@@ -35,23 +36,26 @@ export function spendPath(dataRoot: string, day: string): string {
 
 export function loadDailySpend(dataRoot: string, day: string): DailySpend {
   const p = spendPath(dataRoot, day);
-  if (!existsSync(p)) return { calls: 0, tokens: 0 };
+  if (!existsSync(p)) return { calls: 0, tokens: 0, costUSD: 0 };
   try {
     const parsed = JSON.parse(readFileSync(p, "utf8")) as Partial<DailySpend>;
     const calls = Number(parsed?.calls);
     const tokens = Number(parsed?.tokens);
+    // costUSD is new; missing/invalid values (old spend files, corruption)
+    // default to 0 rather than failing the whole record — backward compat.
+    const costUSD = Number.isFinite(Number(parsed?.costUSD)) ? Number(parsed?.costUSD) : 0;
     // Fail safe: a corrupt/invalid spend file must never yield NaN, which would
     // make `NaN >= cap` false and silently fail OPEN. Fall back to a clean count.
-    if (!Number.isFinite(calls) || !Number.isFinite(tokens)) return { calls: 0, tokens: 0 };
-    return { calls, tokens };
+    if (!Number.isFinite(calls) || !Number.isFinite(tokens)) return { calls: 0, tokens: 0, costUSD: 0 };
+    return { calls, tokens, costUSD };
   } catch {
-    return { calls: 0, tokens: 0 };
+    return { calls: 0, tokens: 0, costUSD: 0 };
   }
 }
 
-export function recordSpend(dataRoot: string, day: string, tokens: number): DailySpend {
+export function recordSpend(dataRoot: string, day: string, tokens: number, costUSD = 0): DailySpend {
   const cur = loadDailySpend(dataRoot, day);
-  const next: DailySpend = { calls: cur.calls + 1, tokens: cur.tokens + tokens };
+  const next: DailySpend = { calls: cur.calls + 1, tokens: cur.tokens + tokens, costUSD: cur.costUSD + costUSD };
   const p = spendPath(dataRoot, day);
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, JSON.stringify(next) + "\n");

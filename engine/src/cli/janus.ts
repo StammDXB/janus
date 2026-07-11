@@ -444,7 +444,7 @@ export function buildProgram(): Command {
       const cfg = loadControlConfig(dataRoot).budget;
       const day = dayKey(new Date().toISOString());
       const spend = loadDailySpend(dataRoot, day);
-      console.log(`budget (${day}): ${spend.calls}/${cfg.dailyCallCap} calls · ${spend.tokens}/${cfg.dailyTokenCap} tokens · per-job cap ${cfg.perJobCallCap}`);
+      console.log(`budget (${day}): ${spend.calls}/${cfg.dailyCallCap} calls · ${spend.tokens}/${cfg.dailyTokenCap} tokens · $${spend.costUSD.toFixed(4)} · per-job cap ${cfg.perJobCallCap}`);
     });
 
   program.command("readiness").description("show the rolling anticipation metrics (readiness rate + guardrails)")

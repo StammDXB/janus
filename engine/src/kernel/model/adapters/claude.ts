@@ -1,7 +1,7 @@
 // Provider zone: ALL @anthropic-ai/claude-agent-sdk specifics are quarantined here.
 // Nothing above this file may import from the SDK.
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import type { CompleteRequest, CompleteResult, LLMPort } from "../port.js";
+import type { CompleteRequest, CompleteResult, LLMPort, TokenUsage } from "../port.js";
 
 export class ClaudeAdapter implements LLMPort {
   constructor(private model = process.env.JANUS_MODEL || "claude-opus-4-8") {}
@@ -11,6 +11,8 @@ export class ClaudeAdapter implements LLMPort {
     const lastUserContent = buildPrompt(req);
 
     let resultText: string | undefined;
+    let usage: TokenUsage | undefined;
+    let costUSD: number | undefined;
 
     let errorSubtype: string | undefined;
 
@@ -22,8 +24,13 @@ export class ClaudeAdapter implements LLMPort {
       },
     })) {
       if (message.type === "result") {
-        if (message.subtype === "success") resultText = message.result;
-        else errorSubtype = message.subtype;
+        if (message.subtype === "success") {
+          resultText = message.result;
+          costUSD = message.total_cost_usd;
+          usage = mapUsage(message.usage);
+        } else {
+          errorSubtype = message.subtype;
+        }
       }
     }
 
@@ -33,8 +40,22 @@ export class ClaudeAdapter implements LLMPort {
       );
     }
 
-    return { text: resultText, model: this.model };
+    return { text: resultText, model: this.model, usage, costUSD };
   }
+}
+
+// Maps the SDK's snake_case BetaUsage shape onto our camelCase TokenUsage.
+// `undefined` in, `undefined` out — a result without usage stays uncounted so
+// governed-port falls back to estimateTokens rather than treating 0 as real.
+function mapUsage(sdkUsage: unknown): TokenUsage | undefined {
+  if (!sdkUsage || typeof sdkUsage !== "object") return undefined;
+  const u = sdkUsage as Record<string, unknown>;
+  return {
+    inputTokens: Number(u.input_tokens) || 0,
+    outputTokens: Number(u.output_tokens) || 0,
+    cacheReadInputTokens: Number(u.cache_read_input_tokens) || 0,
+    cacheCreationInputTokens: Number(u.cache_creation_input_tokens) || 0,
+  };
 }
 
 // Pure-completion brain: no agentic tools, no ambient Claude Code config.

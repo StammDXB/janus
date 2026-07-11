@@ -44,18 +44,23 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
       // 3. Delegate to the wrapped port.
       const res = await inner.complete(req);
 
-      // 4. Meter + ledger.
+      // 4. Meter + ledger. Real SDK usage wins when the inner port reports it;
+      // chars/4 (estimateTokens) is demoted to a fallback for adapters (Fake,
+      // future providers) that don't carry billed usage.
       jobCalls += 1;
-      const promptText = req.system + req.messages.map((m) => m.content).join("\n");
-      const tokens = estimateTokens(promptText, res.text);
-      const spent = recordSpend(dataRoot, day, tokens);
+      const metered = res.usage ? "real" : "estimated";
+      const tokens = res.usage
+        ? res.usage.inputTokens + res.usage.outputTokens
+        : estimateTokens(req.system + req.messages.map((m) => m.content).join("\n"), res.text);
+      const costUSD = res.costUSD ?? 0;
+      const spent = recordSpend(dataRoot, day, tokens, costUSD);
       appendLedger(
         dataRoot,
         {
           type: "model-call",
-          detail: `${res.model} (~${tokens} tokens)`,
+          detail: `${res.model} (${tokens} tokens, ${metered})`,
           autonomyLevel: "AUTO",
-          payload: { jobId, jobCalls, model: res.model, tokens, dailyCalls: spent.calls },
+          payload: { jobId, jobCalls, model: res.model, tokens, costUSD, metered, dailyCalls: spent.calls },
         },
         now,
       );

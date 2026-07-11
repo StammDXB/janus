@@ -5,7 +5,7 @@ import type { PanelData } from "../src/kernel/panel/data.js";
 
 const data: PanelData = {
   killswitch: { paused: false, reason: "" },
-  budget: { day: "2026-06-23", calls: 3, callCap: 300, tokens: 1200, tokenCap: 5000000 },
+  budget: { day: "2026-06-23", calls: 3, callCap: 300, tokens: 1200, tokenCap: 5000000, costUSD: 0.0456 },
   coverage: { coverageRatio: 1, passRate: 1, pass: true, caseCount: 14 },
   proposals: [{ id: "panel-layout", intent: "update control panel layout", disposition: "auto-merge-eligible" }],
   ledger: [
@@ -147,5 +147,11 @@ describe("renderLivePanel", () => {
   it("20: chat bubbles use white-space:pre-wrap so plain-text newlines render", () => {
     const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
     expect(html).toContain("white-space:pre-wrap");
+  });
+
+  it("21: budget card shows the real spend figure", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    expect(html).toContain("$0.0456");
+    expect(html).toContain("(real)");
   });
 });

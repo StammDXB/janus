@@ -42,6 +42,7 @@ describe("control CLI commands", () => {
     const out = await run(["budget", "--data", dir]);
     expect(out).toContain("300"); // daily call cap
     expect(out.toLowerCase()).toContain("calls");
+    expect(out).toContain("$"); // real spend figure
   });
 
   it("remember routes through the GovernedPort — a paused system aborts before any model call", async () => {

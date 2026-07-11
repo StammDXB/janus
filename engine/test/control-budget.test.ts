@@ -16,11 +16,26 @@ describe("BC9 budget governor", () => {
 
   it("recordSpend accumulates calls and tokens across writes", () => {
     const day = "2026-06-22";
-    expect(loadDailySpend(dir, day)).toEqual({ calls: 0, tokens: 0 });
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 0, tokens: 0, costUSD: 0 });
     recordSpend(dir, day, 100);
     const after = recordSpend(dir, day, 50);
-    expect(after).toEqual({ calls: 2, tokens: 150 });
-    expect(loadDailySpend(dir, day)).toEqual({ calls: 2, tokens: 150 });
+    expect(after).toEqual({ calls: 2, tokens: 150, costUSD: 0 });
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 2, tokens: 150, costUSD: 0 });
+  });
+
+  it("recordSpend accumulates costUSD across writes", () => {
+    const day = "2026-06-22";
+    recordSpend(dir, day, 100, 0.01);
+    const after = recordSpend(dir, day, 50, 0.02);
+    expect(after.costUSD).toBeCloseTo(0.03);
+  });
+
+  it("loadDailySpend defaults costUSD to 0 for an old spend file (backward compat)", () => {
+    const day = "2026-06-22";
+    const p = spendPath(dir, day);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify({ calls: 3, tokens: 9 }));
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 3, tokens: 9, costUSD: 0 });
   });
 
   it("estimateTokens approximates ~4 chars per token", () => {
@@ -54,7 +69,7 @@ describe("BC9 budget governor", () => {
     const p = spendPath(dir, day);
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, "{ this is not valid json");
-    expect(loadDailySpend(dir, day)).toEqual({ calls: 0, tokens: 0 });
+    expect(loadDailySpend(dir, day)).toEqual({ calls: 0, tokens: 0, costUSD: 0 });
     // the recovered {0,0} must not fail open in checkBudget
     expect(checkBudget(DEFAULT_BUDGET, loadDailySpend(dir, day), 0).allowed).toBe(true);
   });
