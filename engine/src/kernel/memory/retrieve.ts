@@ -13,13 +13,19 @@ export interface RetrieveResult {
 // ── compositeScore ─────────────────────────────────────────────────────────
 //
 // Blends three signals into a single ranking score (higher = more useful):
-//   relevance = 1 / (1 + |bm25|)        — BM25 is negative in SQLite FTS5
+//   relevance = s / (1 + s) where s = max(0, -bm25)
+//     SQLite FTS5 bm25() is NEGATIVE and more-negative-is-better, so s >= 0
+//     grows with match quality. s/(1+s) is monotone increasing in s
+//     (d/ds = 1/(1+s)^2 > 0), bounded in [0,1), and exactly 0 for a
+//     non-match (bm25 >= 0). Deliberately NOT rank-relative min-max over the
+//     candidate set: that would score the best of an all-garbage set at 1.0.
 //   imp       = importance / 10          — normalised 0-1
 //   recency   = exp(-ageDays / 30)       — half-life ≈ 30 days
 //   score     = 0.5*relevance + 0.3*imp + 0.2*recency
 
 export function compositeScore(hit: SearchHit, now: string): number {
-  const relevance = 1 / (1 + Math.abs(hit.bm25));
+  const s = Math.max(0, -hit.bm25);
+  const relevance = s / (1 + s);
   const imp = hit.importance / 10;
   const ageDays = Math.max(0, (Date.parse(now) - Date.parse(hit.created)) / 86_400_000);
   const recency = Math.exp(-ageDays / 30);
