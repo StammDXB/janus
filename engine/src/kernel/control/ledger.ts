@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { ledgerPath as controlLedgerPath } from "./paths.js";
 // Type-only: the concrete MacKeychain adapter must NEVER be imported here at
@@ -137,16 +137,47 @@ export function appendLedger(event: LedgerEvent, now: string): LedgerEntry {
   return entry;
 }
 
-export function verifyLedger(): { ok: boolean; brokenAt?: number; reason?: string } {
-  const key = readKeyIfPresent();
-  if (!key) return { ok: false, reason: "hmac-key-missing" };
+// Pure chain-integrity check (hash + prevHash linkage only, no HMAC).
+// Reusable against an arbitrary entry list — in particular the legacy,
+// pre-HMAC ledger file `janus migrate-control` (Task 11) reads off disk
+// before it has any HMAC key to check against.
+export function verifyChain(entries: LedgerEntry[]): { ok: boolean; brokenAt?: number } {
   let prevHash = GENESIS;
-  for (const e of readLedger()) {
+  for (const e of entries) {
     if (e.prevHash !== prevHash) return { ok: false, brokenAt: e.seq };
     const { hash, hmac, ...rest } = e;
     if (hashEntry(rest) !== hash) return { ok: false, brokenAt: e.seq };
-    if (!hmac || hmacFor(hash, key) !== hmac) return { ok: false, brokenAt: e.seq, reason: "hmac-invalid" };
     prevHash = e.hash;
   }
   return { ok: true };
+}
+
+export function verifyLedger(): { ok: boolean; brokenAt?: number; reason?: string } {
+  const key = readKeyIfPresent();
+  if (!key) return { ok: false, reason: "hmac-key-missing" };
+  const entries = readLedger();
+  const chain = verifyChain(entries);
+  if (!chain.ok) return chain;
+  for (const e of entries) {
+    if (!e.hmac || hmacFor(e.hash, key) !== e.hmac) return { ok: false, brokenAt: e.seq, reason: "hmac-invalid" };
+  }
+  return { ok: true };
+}
+
+// Retro-anchor: ensure every entry currently at ledgerPath() carries a valid
+// hmac, computed against the (lazily created) Keychain key. Used once by
+// `janus migrate-control` (Task 11) to anchor entries copied in from the
+// legacy, pre-HMAC ledger. Idempotent — entries that already have a valid
+// hmac are left as-is; `hash`/`prevHash` are NEVER touched, so chain links
+// (and hashEntry's tuple) survive unchanged. Atomic write (tmp + rename) so a
+// crash mid-write cannot leave a truncated ledger.
+export function retroAnchorLedger(): void {
+  const path = ledgerPath();
+  if (!existsSync(path)) return;
+  const key = getOrCreateKey();
+  const anchored = readLedger().map((e) => (e.hmac ? e : { ...e, hmac: hmacFor(e.hash, key) }));
+  const body = anchored.map((e) => JSON.stringify(e)).join("\n") + (anchored.length ? "\n" : "");
+  const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
+  writeFileSync(tmp, body);
+  renameSync(tmp, path);
 }

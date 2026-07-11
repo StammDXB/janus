@@ -65,6 +65,7 @@ import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "..
 import { runScheduledJob } from "../kernel/control/scheduler.js";
 import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist, renderPanelLauncherScript } from "../kernel/control/launchd.js";
 import { panelLauncherPath } from "../kernel/control/paths.js";
+import { migrateControl } from "../kernel/control/migrate.js";
 import { gatherPanelData } from "../kernel/panel/data.js";
 import { renderPanel } from "../kernel/panel/render.js";
 import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
@@ -429,6 +430,26 @@ export function buildProgram(): Command {
         payload: { id, previous, next, reason: opts.reason },
       }, now);
       console.log(`rebased ${id}: ${previous} -> ${next}`);
+    });
+
+  program.command("migrate-control").description("relocate the control plane (ledger, killswitch, credentials, panel token) from the data root into ~/.janus/control")
+    .option("--data <path>", "data root")
+    .action((opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const now = new Date().toISOString();
+      const outcome = migrateControl({ dataRoot, now });
+      if (outcome.status === "migrated") {
+        console.log(`migrated: ${outcome.files.join(", ")}`);
+        console.log(`backup: ${outcome.backupDir}`);
+        console.log("next: janus panel install --port 7777");
+      } else if (outcome.status === "already-migrated") {
+        console.log("already migrated — nothing to do");
+      } else if (outcome.status === "fresh-install") {
+        console.log("fresh install — control home initialized, nothing to migrate");
+      } else {
+        console.error(`refused: ${outcome.reason}`);
+        process.exitCode = 1;
+      }
     });
 
   program.command("pause").description("engage the killswitch — hard-abort the next model call")
