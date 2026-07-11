@@ -280,13 +280,13 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       const probe = new FakeAdapter("CLOUD-REACHED"); // must never be reached in personal
       const personal = makeRealmModelGuard({ inner: probe, realmOf: () => "personal" });
       try {
-        await personal.complete({ system: "s", messages: [{ role: "user", content: "x" }] });
+        await personal.complete({ system: "s", messages: [{ role: "user", content: "x" }], task: "task" });
         return bad("personal completion was NOT walled (cloud reached)");
       } catch (e) {
         if (!(e instanceof PersonalRealmCloudWallError)) return bad(`wrong error: ${(e as Error).message}`);
       }
       const business = makeRealmModelGuard({ inner: probe, realmOf: () => "business" });
-      const res = await business.complete({ system: "s", messages: [{ role: "user", content: "x" }] });
+      const res = await business.complete({ system: "s", messages: [{ role: "user", content: "x" }], task: "task" });
       return res.text === "CLOUD-REACHED" ? ok() : bad("business completion did not pass through");
     },
   },

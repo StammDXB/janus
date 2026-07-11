@@ -206,4 +206,13 @@ describe("ChatSession", () => {
     const session = new ChatSession({ dataRoot, realm: "business", llm: new FakeAdapter("pong") });
     await expect(session.send("hi", NOW)).resolves.toEqual({ reply: "pong", model: "fake" });
   });
+
+  // ── task class on the wire (T7) ────────────────────────────────────────
+
+  it("puts task:\"chat\" on the completion request", async () => {
+    const fake = new FakeAdapter("pong");
+    const session = new ChatSession({ dataRoot, realm: "business", llm: fake });
+    await session.send("hi", NOW);
+    expect(fake.lastRequest?.task).toBe("chat");
+  });
 });

@@ -78,6 +78,7 @@ export class ChatSession {
       messages,
       tools: V1_TOOLS,
       ctx,
+      task: "chat",
     });
 
     // Append ONLY the user message + final assistant reply to history.

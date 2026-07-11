@@ -5,7 +5,7 @@
 //   (b) maxRounds is exhausted → returns graceful budget-exhausted text.
 // Never mutates message arrays — always spreads into new arrays.
 
-import type { LLMPort, Message } from "../model/port.js";
+import type { LLMPort, Message, TaskClass } from "../model/port.js";
 import type { Tool, ToolCtx } from "./types.js";
 import { parseToolRequest } from "./parse.js";
 import { dispatchTool } from "./dispatch.js";
@@ -26,14 +26,15 @@ export async function runToolLoop(args: {
   tools: Tool[];
   ctx: ToolCtx;
   maxRounds?: number;
+  task: TaskClass;
 }): Promise<{ text: string; model: string }> {
-  const { llm, system, tools, ctx } = args;
+  const { llm, system, tools, ctx, task } = args;
   const maxRounds = args.maxRounds ?? 6;
   let msgs: Message[] = [...args.messages];
   let lastModel = "unknown";
 
   for (let round = 0; round < maxRounds; round++) {
-    const res = await llm.complete({ system, messages: msgs });
+    const res = await llm.complete({ system, messages: msgs, task });
     lastModel = res.model;
     const req = parseToolRequest(res.text);
 
@@ -65,6 +66,7 @@ export async function runToolLoop(args: {
   const finalRes = await llm.complete({
     system: `${system}\n\n${FINAL_ANSWER_DIRECTIVE}`,
     messages: msgs,
+    task,
   });
   if (parseToolRequest(finalRes.text) === null && finalRes.text.trim() !== "") {
     return { text: finalRes.text, model: finalRes.model };

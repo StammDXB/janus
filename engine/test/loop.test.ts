@@ -21,4 +21,13 @@ describe("runTask", () => {
     expect(capturedSystem).toContain("NON-NEGOTIABLE"); // constitution present
     expect(capturedSystem).toContain("business");        // realm present
   });
+
+  // ── task class on the wire (T7) ────────────────────────────────────────
+
+  it("puts task:\"task\" on the completion request", async () => {
+    const fake = new FakeAdapter("done");
+    const res = await runTask({ task: "say hi", realm: "business", dataRoot, llm: fake });
+    expect(res.output).toBe("done");
+    expect(fake.lastRequest?.task).toBe("task");
+  });
 });

@@ -24,6 +24,7 @@ export async function runTask(args: {
     messages: [{ role: "user", content: task }],
     tools: V1_TOOLS,
     ctx,
+    task: "task",
   });
   return { output: out.text, model: out.model };
 }

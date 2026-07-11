@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { initData } from "../src/cli/init.js";
 import { ChatSession } from "../src/kernel/chat.js";
 import { runToolLoop } from "../src/kernel/tools/loop.js";
-import type { LLMPort } from "../src/kernel/model/port.js";
+import type { CompleteRequest, LLMPort } from "../src/kernel/model/port.js";
 import type { Tool, ToolCtx, ToolResult } from "../src/kernel/tools/types.js";
 
 const NOW = "2026-06-23T12:00:00Z";
@@ -83,6 +83,7 @@ describe("runToolLoop — tool round then prose", () => {
       messages: [{ role: "user", content: "what can you do?" }],
       tools: [spy],
       ctx,
+      task: "chat",
     });
 
     expect(spy.calls).toBe(1);
@@ -113,6 +114,7 @@ describe("runToolLoop — bounded loop", () => {
       tools: [spy],
       ctx,
       maxRounds,
+      task: "chat",
     });
 
     // Must not run infinitely — exactly maxRounds tool calls
@@ -150,6 +152,7 @@ describe("runToolLoop — bounded loop", () => {
       tools: [spy],
       ctx,
       maxRounds,
+      task: "chat",
     });
 
     expect(result.text).toContain("AED 700");
@@ -184,6 +187,7 @@ describe("runToolLoop — gated tool continue", () => {
       messages: [{ role: "user", content: "list capabilities" }],
       tools: [errorTool],
       ctx,
+      task: "chat",
     });
 
     expect(errorTool.calls).toBe(1);
@@ -246,9 +250,49 @@ describe("runToolLoop — never ships an empty turn", () => {
       messages: [{ role: "user", content: "hi" }],
       tools: [],
       ctx,
+      task: "chat",
     });
 
     // The panel renders the reply verbatim; "" would surface as "(no reply)".
     expect(result.text.trim().length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Test 6: Task class propagates onto the wire for BOTH the round call and the
+// final-answer call (T7). Drive with an adapter that always emits a tool
+// block so the loop is forced through maxRounds into the final-answer path.
+// ---------------------------------------------------------------------------
+
+describe("runToolLoop — task class propagation", () => {
+  it("puts the caller's task on every completion, including the final-answer call", async () => {
+    const dataRoot = makeDataRoot();
+    const ctx = makeCtx(dataRoot);
+    const spy = makeSpyTool("capabilities.list");
+
+    const captured: CompleteRequest[] = [];
+    const alwaysTool: LLMPort = {
+      complete: async (req: CompleteRequest) => {
+        captured.push({ ...req, messages: [...req.messages] });
+        return { text: toolBlock("capabilities.list"), model: "fake" };
+      },
+    };
+
+    const maxRounds = 3;
+    await runToolLoop({
+      llm: alwaysTool,
+      system: "system",
+      messages: [{ role: "user", content: "loop forever" }],
+      tools: [spy],
+      ctx,
+      maxRounds,
+      task: "chat",
+    });
+
+    // maxRounds round calls + 1 final-answer call = maxRounds + 1 completions.
+    expect(captured).toHaveLength(maxRounds + 1);
+    for (const req of captured) {
+      expect(req.task).toBe("chat");
+    }
   });
 });
