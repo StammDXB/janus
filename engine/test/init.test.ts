@@ -19,6 +19,7 @@ describe("janus init", () => {
     expect(res.created.some((p) => p.endsWith("integrations/business/"))).toBe(true);
     expect(res.created.some((p) => p.endsWith("integrations/personal/"))).toBe(true);
     expect(res.created.some((p) => p.endsWith("control/schedule/"))).toBe(true);
+    expect(res.created).toContain("control/model-policy.json");
     expect(res.created.length).toBeGreaterThan(0);
   });
 

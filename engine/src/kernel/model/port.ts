@@ -1,3 +1,9 @@
+export type TaskClass =
+  | "chat" | "task"
+  | "score" | "consolidate"
+  | "predict" | "prepare" | "curate" | "feedback"
+  | "judge" | "audit";
+
 export interface Capabilities {
   needsTools?: boolean;
   needsLongContext?: boolean;
