@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initData } from "../src/cli/init.js";
-import { readVaults, writeVaults, resolveVaultPath, vaultsConfigPath, type VaultConfig } from "../src/kernel/corpus/vaults.js";
+import { readVaults, readVaultsChecked, writeVaults, resolveVaultPath, vaultsConfigPath, type VaultConfig } from "../src/kernel/corpus/vaults.js";
 
 describe("vault config", () => {
   let dataRoot: string; let vaultDir: string;
@@ -30,6 +30,40 @@ describe("vault config", () => {
   it("rejects invalid vault names and nonexistent mount paths", () => {
     expect(() => writeVaults(dataRoot, [{ name: "Bad Name!", path: vaultDir, realm: "business", readonly: true }])).toThrow(/name/);
     expect(() => writeVaults(dataRoot, [{ name: "ok", path: join(vaultDir, "nope"), realm: "business", readonly: true }])).toThrow(/path/);
+  });
+
+  // An unplugged external drive is an environmental condition, not a config
+  // violation: one unavailable mount must not take every other vault down with it.
+  describe("unavailable mounts degrade gracefully", () => {
+    let goneDir: string;
+    beforeEach(() => {
+      goneDir = mkdtempSync(join(tmpdir(), "corpus-gone-"));
+      writeFileSync(join(goneDir, "x.md"), "# x", "utf8");
+      writeVaults(dataRoot, [
+        { name: "gone", path: goneDir, realm: "business", readonly: true },
+        { name: "here", path: vaultDir, realm: "business", readonly: true },
+      ]);
+      rmSync(goneDir, { recursive: true, force: true });
+    });
+
+    it("skips the missing mount and still returns the healthy vault", () => {
+      const vaults = readVaults(dataRoot);
+      expect(vaults.map((v) => v.name)).toEqual(["here"]);
+    });
+
+    it("reports the skipped mount with a reason via readVaultsChecked", () => {
+      const { vaults, skipped } = readVaultsChecked(dataRoot);
+      expect(vaults.map((v) => v.name)).toEqual(["here"]);
+      expect(skipped).toHaveLength(1);
+      expect(skipped[0].name).toBe("gone");
+      expect(skipped[0].reason).toMatch(/does not exist|not a directory/i);
+    });
+
+    it("still fails closed on a schema violation (readonly not true)", () => {
+      writeFileSync(vaultsConfigPath(dataRoot),
+        JSON.stringify({ vaults: [{ name: "x", path: vaultDir, realm: "business", readonly: false }] }), "utf8");
+      expect(() => readVaults(dataRoot)).toThrow(/readonly/);
+    });
   });
 
   describe("resolveVaultPath — the traversal chokepoint", () => {

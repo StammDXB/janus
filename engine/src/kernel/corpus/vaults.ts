@@ -34,7 +34,20 @@ export function seedVaultsConfig(dataRoot: string): boolean {
   return true;
 }
 
-function validateVaultConfig(v: VaultConfig): void {
+export interface VaultSkip {
+  name: string;
+  path: string;
+  reason: string;
+}
+
+export interface VaultsRead {
+  vaults: VaultConfig[];
+  skipped: VaultSkip[];
+}
+
+// Schema-level validation: a violation here is a corrupt or hostile config and
+// always fails closed (throws). Mount availability is checked separately.
+function validateVaultSchema(v: VaultConfig): void {
   if (!v || v.readonly !== true) {
     throw new Error(`invalid vault config: readonly must be literal true`);
   }
@@ -44,23 +57,48 @@ function validateVaultConfig(v: VaultConfig): void {
   if (typeof v.path !== "string" || !isAbsolute(v.path)) {
     throw new Error(`invalid vault path (must be absolute): ${v.path}`);
   }
+  if (!(REALMS as string[]).includes(v.realm)) throw new Error(`invalid vault realm: ${v.realm}`);
+}
+
+// Environmental check: the mount may be an external drive that simply is not
+// plugged in right now. Returns why it is unusable, or null when it is fine.
+function mountUnavailableReason(v: VaultConfig): string | null {
   let st;
   try {
     st = statSync(v.path);
   } catch {
-    throw new Error(`invalid vault path (does not exist): ${v.path}`);
+    return "does not exist";
   }
-  if (!st.isDirectory()) throw new Error(`invalid vault path (not a directory): ${v.path}`);
-  if (!(REALMS as string[]).includes(v.realm)) throw new Error(`invalid vault realm: ${v.realm}`);
+  return st.isDirectory() ? null : "not a directory";
+}
+
+function validateVaultConfig(v: VaultConfig): void {
+  validateVaultSchema(v);
+  const reason = mountUnavailableReason(v);
+  if (reason) throw new Error(`invalid vault path (${reason}): ${v.path}`);
+}
+
+// Reads the registry: fails closed on schema violations, but SKIPS (never
+// throws on) a vault whose mount is currently unavailable — one unplugged
+// drive must not take corpus access down for every other vault.
+export function readVaultsChecked(dataRoot: string): VaultsRead {
+  const p = vaultsConfigPath(dataRoot);
+  if (!existsSync(p)) return { vaults: [], skipped: [] };
+  const raw = JSON.parse(readFileSync(p, "utf8")) as { vaults?: unknown };
+  const entries = Array.isArray(raw.vaults) ? (raw.vaults as VaultConfig[]) : [];
+  for (const v of entries) validateVaultSchema(v);
+
+  const checked = entries.map((v) => ({ vault: v, reason: mountUnavailableReason(v) }));
+  return {
+    vaults: checked.filter((c) => c.reason === null).map((c) => c.vault),
+    skipped: checked
+      .filter((c) => c.reason !== null)
+      .map((c) => ({ name: c.vault.name, path: c.vault.path, reason: c.reason as string })),
+  };
 }
 
 export function readVaults(dataRoot: string): VaultConfig[] {
-  const p = vaultsConfigPath(dataRoot);
-  if (!existsSync(p)) return [];
-  const raw = JSON.parse(readFileSync(p, "utf8")) as { vaults?: unknown };
-  const vaults = Array.isArray(raw.vaults) ? (raw.vaults as VaultConfig[]) : [];
-  for (const v of vaults) validateVaultConfig(v);
-  return vaults;
+  return readVaultsChecked(dataRoot).vaults;
 }
 
 export function writeVaults(dataRoot: string, vaults: VaultConfig[]): void {
