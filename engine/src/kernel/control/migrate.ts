@@ -194,6 +194,40 @@ function finalizeMigration(present: readonly ControlPlaneItem[], legacyDir: stri
   return { status: "migrated", files, backupDir };
 }
 
+// Boot guard: between a code deploy and running `migrate-control`, the
+// legacy `<dataRoot>/control` files (PAUSE included) still hold the live
+// state while every fn in paths.ts now reads the (empty) new control home.
+// Left unchecked, an upgrade would silently un-pause the killswitch. Any CLI
+// action other than `migrate-control` itself must refuse to run until the
+// migration marker exists.
+export class ControlNotMigratedError extends Error {
+  constructor(legacyDir: string) {
+    super(`legacy control-plane files present at "${legacyDir}" — run "janus migrate-control" before continuing`);
+    this.name = "ControlNotMigratedError";
+  }
+}
+
+// `janus init` still scaffolds a handful of empty directories under
+// `<dataRoot>/control` (e.g. `credentials/business`, `credentials/personal` —
+// vestigial from before credentials moved into the control home). An empty
+// scaffold dir is not legacy DATA that needs migrating, so presence here
+// means "contains at least one file", not merely "the path exists" —
+// otherwise every fresh `janus init` would permanently trip the guard.
+function hasLegacyContent(path: string): boolean {
+  if (!existsSync(path)) return false;
+  if (!statSync(path).isDirectory()) return true;
+  return readdirSync(path, { withFileTypes: true }).some((entry) =>
+    entry.isDirectory() ? hasLegacyContent(join(path, entry.name)) : true,
+  );
+}
+
+export function assertControlMigrated(dataRoot: string): void {
+  const legacyDir = legacyControlDir(dataRoot);
+  if (existsSync(join(legacyDir, "MIGRATED.json"))) return;
+  const hasLegacyItem = CONTROL_PLANE_ITEMS.some((item) => hasLegacyContent(join(legacyDir, item)));
+  if (hasLegacyItem) throw new ControlNotMigratedError(legacyDir);
+}
+
 export function migrateControl(args: MigrateArgs): MigrateOutcome {
   const daemonRunning = args.daemonRunning ?? defaultDaemonRunning;
   if (daemonRunning()) {

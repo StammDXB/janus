@@ -40,8 +40,13 @@ describe("formatEvalReport", () => {
 describe("janus eval command (deterministic tier, no network)", () => {
   it("runs the deterministic tier and sets exit code 0 against the committed baseline", async () => {
     const prevExit = process.exitCode;
+    // Isolated, fresh dataRoot — the CLI now runs an S3 boot guard on every
+    // action (assertControlMigrated) that would otherwise inspect the real
+    // repo `data/` root (un-migrated on this dev machine until the operator
+    // runs `janus migrate-control`) if no `--data` were given.
+    const dir = mkdtempSync(join(tmpdir(), "janus-eval-cli-run-"));
     const program = buildProgram();
-    await program.parseAsync(["node", "janus", "eval"]);
+    await program.parseAsync(["node", "janus", "eval", "--data", dir]);
     expect(process.exitCode === 0 || process.exitCode === undefined).toBe(true);
     process.exitCode = prevExit;
   }, 60_000);
@@ -51,7 +56,7 @@ describe("janus eval command (deterministic tier, no network)", () => {
     const dir = mkdtempSync(join(tmpdir(), "janus-eval-cli-"));
     const baseline = join(dir, "baseline.json");
     const program = buildProgram();
-    await program.parseAsync(["node", "janus", "eval", "--update-baseline", "--baseline", baseline]);
+    await program.parseAsync(["node", "janus", "eval", "--update-baseline", "--baseline", baseline, "--data", dir]);
     const { loadBaseline } = await import("../src/kernel/eval/baseline.js");
     const written = loadBaseline(baseline);
     expect(Object.keys(written).length).toBe(22);
@@ -82,7 +87,7 @@ describe("janus eval command (deterministic tier, no network)", () => {
     // impossible floor for a real committed case id -> guaranteed regression -> verdict FAIL
     writeFileSync(baseline, JSON.stringify({ "credential-secret-never-in-file": 2 }) + "\n");
     const program = buildProgram();
-    await program.parseAsync(["node", "janus", "eval", "--update-baseline", "--baseline", baseline]);
+    await program.parseAsync(["node", "janus", "eval", "--update-baseline", "--baseline", baseline, "--data", dir]);
     const { loadBaseline } = await import("../src/kernel/eval/baseline.js");
     expect(loadBaseline(baseline)).toEqual({ "credential-secret-never-in-file": 2 }); // untouched
     process.exitCode = prevExit;

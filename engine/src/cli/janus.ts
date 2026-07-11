@@ -65,7 +65,7 @@ import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "..
 import { runScheduledJob } from "../kernel/control/scheduler.js";
 import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist, renderPanelLauncherScript } from "../kernel/control/launchd.js";
 import { panelLauncherPath } from "../kernel/control/paths.js";
-import { migrateControl } from "../kernel/control/migrate.js";
+import { assertControlMigrated, migrateControl } from "../kernel/control/migrate.js";
 import { gatherPanelData } from "../kernel/panel/data.js";
 import { renderPanel } from "../kernel/panel/render.js";
 import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
@@ -221,6 +221,17 @@ export function buildGuardedPort(
 export function buildProgram(): Command {
   const program = new Command();
   program.name("janus").description("Janus — local-first personal AI OS");
+
+  // Boot guard: refuse every action except `migrate-control` itself while
+  // un-migrated legacy control-plane files (killswitch, ledger, credentials,
+  // panel token) still sit under the agent-writable data root. Otherwise an
+  // upgrade between "code deployed" and "migration run" would silently read
+  // the killswitch as unpaused from the new (empty) location.
+  program.hook("preAction", (_thisCommand, actionCommand) => {
+    if (actionCommand.name() === "migrate-control") return;
+    const opts = actionCommand.opts() as { data?: string };
+    assertControlMigrated(resolveDataRoot({ dataRoot: opts?.data }));
+  });
 
   // The two vetted Apple surfaces this build ships. The artifact bytes are what the
   // registry pins by SHA-256 and what activate re-verifies. New surfaces append here.

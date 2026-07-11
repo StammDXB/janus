@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { migrateControl } from "../src/kernel/control/migrate.js";
+import { assertControlMigrated, ControlNotMigratedError, migrateControl } from "../src/kernel/control/migrate.js";
 import { isPaused } from "../src/kernel/control/killswitch.js";
 import { readLedger, verifyLedger } from "../src/kernel/control/ledger.js";
 import { resolvePanelToken } from "../src/kernel/panel/token.js";
@@ -175,6 +175,39 @@ describe("janus migrate-control", () => {
     const outcome = migrateControl({ dataRoot, now: "2026-07-11T09:00:00Z", daemonRunning: () => true });
     expect(outcome.status).toBe("refused");
     expect(existsSync(join(dataRoot, "control", "panel.secret"))).toBe(true);
+
+    rmSync(dataRoot, { recursive: true, force: true });
+  });
+});
+
+describe("assertControlMigrated (boot guard)", () => {
+  it("throws ControlNotMigratedError when legacy control files exist with no migration marker", () => {
+    const dataRoot = freshDataRoot();
+    buildLegacyFixture(dataRoot, "f".repeat(64));
+
+    expect(() => assertControlMigrated(dataRoot)).toThrow(ControlNotMigratedError);
+    expect(() => assertControlMigrated(dataRoot)).toThrow(/janus migrate-control/);
+
+    rmSync(dataRoot, { recursive: true, force: true });
+  });
+
+  it("returns (does not throw) once the migration marker is present", () => {
+    const dataRoot = freshDataRoot();
+    const backupRoot = freshBackupRoot();
+    buildLegacyFixture(dataRoot, "g".repeat(64));
+    const outcome = migrateControl({ dataRoot, now: "2026-07-11T09:00:00Z", daemonRunning: () => false, backupRoot });
+    expect(outcome.status).toBe("migrated");
+
+    expect(() => assertControlMigrated(dataRoot)).not.toThrow();
+
+    rmSync(dataRoot, { recursive: true, force: true });
+    rmSync(backupRoot, { recursive: true, force: true });
+  });
+
+  it("returns (does not throw) on a fresh dataRoot with no legacy control dir at all", () => {
+    const dataRoot = freshDataRoot();
+
+    expect(() => assertControlMigrated(dataRoot)).not.toThrow();
 
     rmSync(dataRoot, { recursive: true, force: true });
   });
