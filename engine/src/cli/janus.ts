@@ -654,7 +654,7 @@ export function buildProgram(): Command {
       const realm = resolveRealm(opts.realm);
       const now = new Date().toISOString();
       const ref = await withLock(dataRoot, "cli:cred", now, () => {
-        const r = requestCredential(dataRoot, {
+        const r = requestCredential({
           name, realm, service: opts.service, account: opts.account,
           scope: opts.scope, autonomyLevel: opts.dial ?? "A1",
         }, now);
@@ -683,7 +683,7 @@ export function buildProgram(): Command {
       const realm = resolveRealm(opts.realm);
       const now = new Date().toISOString();
       const ref = await withLock(dataRoot, "cli:cred", now, async () => {
-        const granted = grantCredential(dataRoot, new MacKeychain(), { name, realm, secret }, now);
+        const granted = grantCredential(new MacKeychain(), { name, realm, secret }, now);
         appendLedger({
           type: "credential-granted", detail: name, autonomyLevel: "OPERATOR",
           payload: { realm, scope: granted.scope, dial: granted.autonomyLevel },
@@ -700,7 +700,7 @@ export function buildProgram(): Command {
     .action((opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const realm = resolveRealm(opts.realm);
-      const refs = listCredentials(dataRoot, realm);
+      const refs = listCredentials(realm);
       if (refs.length === 0) { console.log("(no credentials)"); return; }
       refs.forEach((r) => console.log(`${r.name}  [${r.status}]  ${r.scope}`));
     });
@@ -713,7 +713,7 @@ export function buildProgram(): Command {
     .action((name: string, opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const realm = resolveRealm(opts.realm);
-      const ref = readCredential(dataRoot, realm, name);
+      const ref = readCredential(realm, name);
       console.log(`name: ${ref.name}\nrealm: ${ref.realm}\nservice: ${ref.service}\naccount: ${ref.account}\nscope: ${ref.scope}\nautonomyLevel: ${ref.autonomyLevel}\nstatus: ${ref.status}\nrequestedAt: ${ref.requestedAt}`);
       if (ref.grantedAt) console.log(`grantedAt: ${ref.grantedAt}`);
       if (ref.revokedAt) console.log(`revokedAt: ${ref.revokedAt}`);
@@ -729,7 +729,7 @@ export function buildProgram(): Command {
       const realm = resolveRealm(opts.realm);
       const now = new Date().toISOString();
       await withLock(dataRoot, "cli:cred", now, async () => {
-        revokeCredential(dataRoot, new MacKeychain(), realm, name, now);
+        revokeCredential(new MacKeychain(), realm, name, now);
         appendLedger({ type: "credential-revoked", detail: name, autonomyLevel: "AUTO" }, now);
       });
       console.log(`credential revoked: ${name}`);

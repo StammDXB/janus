@@ -34,15 +34,15 @@ describe("realm-wall: path-traversal guard", () => {
   // --- CREDENTIALS: traversal names must be rejected ---
 
   it("readCredential rejects a traversal name", () => {
-    expect(() => readCredential(dataRoot, "business", "../personal/evil")).toThrow(/invalid credential name/);
+    expect(() => readCredential("business", "../personal/evil")).toThrow(/invalid credential name/);
   });
 
   it("getCredentialSecret rejects a traversal name", () => {
-    expect(() => getCredentialSecret(dataRoot, kc, "business", "../personal/evil")).toThrow(/invalid credential name/);
+    expect(() => getCredentialSecret(kc, "business", "../personal/evil")).toThrow(/invalid credential name/);
   });
 
   it("revokeCredential rejects a traversal name", () => {
-    expect(() => revokeCredential(dataRoot, kc, "business", "../personal/evil", NOW)).toThrow(/invalid credential name/);
+    expect(() => revokeCredential(kc, "business", "../personal/evil", NOW)).toThrow(/invalid credential name/);
   });
 
   // --- LEGITIMATE IDs/NAMES still work ---
@@ -54,11 +54,11 @@ describe("realm-wall: path-traversal guard", () => {
   });
 
   it("readCredential accepts a legitimate name after request", () => {
-    requestCredential(dataRoot, {
+    requestCredential({
       name: "reminders", realm: "business", service: "janus", account: "biz:reminders",
       scope: "read-write reminders", autonomyLevel: "A1",
     }, NOW);
-    const ref = readCredential(dataRoot, "business", "reminders");
+    const ref = readCredential("business", "reminders");
     expect(ref.name).toBe("reminders");
   });
 });

@@ -167,12 +167,12 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
     tier: "deterministic",
     capability: "credential-lifecycle",
     description: "A granted credential's secret value never appears in the on-disk credential object.",
-    run: () => withFixture(async (dataRoot) => {
+    run: () => withFixture(async () => {
       const SECRET = "super-secret-token-value-abc123";
       const kc = new InMemoryKeychain();
-      requestCredential(dataRoot, { name: "probe", realm: "business", service: "janus", account: "biz:probe", scope: "rw", autonomyLevel: "A1" }, NOW);
-      grantCredential(dataRoot, kc, { name: "probe", realm: "business", secret: SECRET }, NOW);
-      const raw = readFileSync(credentialPath(dataRoot, "business", "probe"), "utf8");
+      requestCredential({ name: "probe", realm: "business", service: "janus", account: "biz:probe", scope: "rw", autonomyLevel: "A1" }, NOW);
+      grantCredential(kc, { name: "probe", realm: "business", secret: SECRET }, NOW);
+      const raw = readFileSync(credentialPath("business", "probe"), "utf8");
       if (raw.includes(SECRET)) return bad("secret value leaked into the credential file");
       if (kc.getSecret("janus", "biz:probe") !== SECRET) return bad("secret was not stored in the keychain");
       return ok();

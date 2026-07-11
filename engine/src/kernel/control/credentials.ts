@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { type Realm, assertNoCrossRealm } from "../realm.js";
+import { join, resolve } from "node:path";
+import { type Realm } from "../realm.js";
+import { credentialsDir as controlCredentialsRoot } from "./paths.js";
 import type { KeychainPort } from "./keychain.js";
 import { containsSecret } from "../memory/gate.js";
 
@@ -22,29 +23,47 @@ export interface CredentialRef {
 }
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]{1,48}$/;
+const ALL_REALMS: Realm[] = ["business", "personal", "shared"];
 
-export function credentialsDir(dataRoot: string, realm: Realm): string {
-  return join(dataRoot, "control", "credentials", realm);
+export function credentialsDir(realm: Realm): string {
+  return join(controlCredentialsRoot(), realm);
 }
 
-export function credentialPath(dataRoot: string, realm: Realm, name: string): string {
+export function credentialPath(realm: Realm, name: string): string {
   if (!NAME_RE.test(name)) throw new Error(`invalid credential name: ${name}`);
-  return join(credentialsDir(dataRoot, realm), `${name}.json`);
+  return join(credentialsDir(realm), `${name}.json`);
 }
 
-function writeCredential(dataRoot: string, ref: CredentialRef): void {
-  const dir = credentialsDir(dataRoot, ref.realm);
-  assertNoCrossRealm(dir, ref.realm, dataRoot);
+// Realm containment for the credentials root itself. This can no longer thread
+// a dataRoot (the credentials root lives under JANUS_CONTROL_HOME, not any
+// realm's dataRoot), so it compares directly against the other realms' roots
+// under controlCredentialsRoot(). realm.ts's assertNoCrossRealm covers the
+// broader dataRoot-relative surface (foundation/memory/realms/etc) and, via
+// control/paths.ts, now also guards this same credentials root.
+function assertCredentialRealmContainment(dir: string, realm: Realm): void {
+  const abs = resolve(dir);
+  const others = ALL_REALMS.filter((r) => r !== realm);
+  for (const other of others) {
+    const otherRoot = resolve(credentialsDir(other));
+    if (abs === otherRoot || abs.startsWith(otherRoot + "/")) {
+      throw new Error(`Cross-realm access blocked: ${abs} is in "${other}" but realm is "${realm}".`);
+    }
+  }
+}
+
+function writeCredential(ref: CredentialRef): void {
+  const dir = credentialsDir(ref.realm);
+  assertCredentialRealmContainment(dir, ref.realm);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(credentialPath(dataRoot, ref.realm, ref.name), JSON.stringify(ref, null, 2) + "\n", "utf8");
+  writeFileSync(credentialPath(ref.realm, ref.name), JSON.stringify(ref, null, 2) + "\n", "utf8");
 }
 
-export function readCredential(dataRoot: string, realm: Realm, name: string): CredentialRef {
-  return JSON.parse(readFileSync(credentialPath(dataRoot, realm, name), "utf8")) as CredentialRef;
+export function readCredential(realm: Realm, name: string): CredentialRef {
+  return JSON.parse(readFileSync(credentialPath(realm, name), "utf8")) as CredentialRef;
 }
 
-export function listCredentials(dataRoot: string, realm: Realm): CredentialRef[] {
-  const dir = credentialsDir(dataRoot, realm);
+export function listCredentials(realm: Realm): CredentialRef[] {
+  const dir = credentialsDir(realm);
   let files: string[];
   try { files = readdirSync(dir).filter((f) => f.endsWith(".json")); }
   catch { return []; }
@@ -52,7 +71,6 @@ export function listCredentials(dataRoot: string, realm: Realm): CredentialRef[]
 }
 
 export function requestCredential(
-  dataRoot: string,
   args: { name: string; realm: Realm; service: string; account: string; scope: string; autonomyLevel: string },
   now: string,
 ): CredentialRef {
@@ -61,47 +79,44 @@ export function requestCredential(
     name: args.name, realm: args.realm, service: args.service, account: args.account,
     scope: args.scope, autonomyLevel: args.autonomyLevel, status: "requested", requestedAt: now,
   };
-  writeCredential(dataRoot, ref);
+  writeCredential(ref);
   return ref;
 }
 
 export function grantCredential(
-  dataRoot: string,
   keychain: KeychainPort,
   args: { name: string; realm: Realm; secret: string },
   now: string,
 ): CredentialRef {
-  const existing = readCredential(dataRoot, args.realm, args.name);
+  const existing = readCredential(args.realm, args.name);
   const granted: CredentialRef = { ...existing, status: "granted", grantedAt: now };
   // Defensive floor: the metadata object we persist must never contain a secret.
   if (containsSecret(JSON.stringify(granted))) {
     throw new Error("credential metadata contains a secret — refusing to persist");
   }
   keychain.setSecret(existing.service, existing.account, args.secret); // secret lands ONLY here
-  writeCredential(dataRoot, granted);
+  writeCredential(granted);
   return granted;
 }
 
 export function getCredentialSecret(
-  dataRoot: string,
   keychain: KeychainPort,
   realm: Realm,
   name: string,
 ): string | null {
-  const ref = readCredential(dataRoot, realm, name);
+  const ref = readCredential(realm, name);
   return keychain.getSecret(ref.service, ref.account);
 }
 
 export function revokeCredential(
-  dataRoot: string,
   keychain: KeychainPort,
   realm: Realm,
   name: string,
   now: string,
 ): CredentialRef {
-  const existing = readCredential(dataRoot, realm, name);
+  const existing = readCredential(realm, name);
   keychain.deleteSecret(existing.service, existing.account); // fail-safe: no-op if absent
   const revoked: CredentialRef = { ...existing, status: "revoked", revokedAt: now };
-  writeCredential(dataRoot, revoked);
+  writeCredential(revoked);
   return revoked;
 }

@@ -1,4 +1,5 @@
 import { resolve, join } from "node:path";
+import { credentialsDir } from "./control/paths.js";
 
 export type Realm = "business" | "personal" | "shared";
 const REALMS: Realm[] = ["business", "personal", "shared"];
@@ -35,7 +36,7 @@ export function assertNoCrossRealm(path: string, realm: Realm, dataRoot: string)
       resolve(join(dataRoot, "realms", other)),
       resolve(join(dataRoot, "skills", other)),
       resolve(join(dataRoot, "scratch", "skills", other)),
-      resolve(join(dataRoot, "control", "credentials", other)),
+      resolve(join(credentialsDir(), other)),
       resolve(join(dataRoot, "outbox", other)),
       resolve(join(dataRoot, "integrations", other)),
     ];
