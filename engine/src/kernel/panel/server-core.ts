@@ -5,6 +5,9 @@ import { layoutPath, parseLayout, DEFAULT_LAYOUT, type PanelLayout } from "./lay
 import { gatherPanelData } from "./data.js";
 import { renderLivePanel, renderCockpitNode } from "./render-live.js";
 import type { PanelChatApi } from "./chat-binding.js";
+import { KillswitchEngagedError } from "../control/killswitch.js";
+import { BudgetExceededError } from "../control/budget.js";
+import { PersonalRealmCloudWallError } from "../model/realm-guard.js";
 
 export interface PanelRequest {
   method: string;
@@ -49,6 +52,19 @@ const INTERNAL_ERROR: PanelResponse = {
 
 export function generatePanelToken(seed: string): string {
   return createHash("sha256").update(seed).digest("hex").slice(0, 32);
+}
+
+// Maps a thrown chat error to a human-readable, machine-routable body. Never a
+// bare 500 — the client always gets {ok:false, code, error} it can render.
+function chatErrorResponse(err: unknown): PanelResponse {
+  const body = (() => {
+    if (err instanceof KillswitchEngagedError) return { ok: false, code: "paused", error: err.message };
+    if (err instanceof BudgetExceededError) return { ok: false, code: "budget", error: err.message };
+    if (err instanceof PersonalRealmCloudWallError) return { ok: false, code: "realm-wall", error: err.message };
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, code: "model-error", error: message };
+  })();
+  return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
 }
 
 // Reads the operator-signed layout file, falling back to DEFAULT_LAYOUT when
@@ -97,8 +113,19 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
 
   if (method === "POST" && path === "/api/chat") {
     const b = req.body as { message: string };
-    const r = await ctx.chat(b.message, ctx.now());
-    return { status: 200, contentType: "application/json", body: JSON.stringify({ reply: r.reply, threadId: r.threadId }) };
+    if (typeof b.message !== "string" || b.message.trim() === "") {
+      return {
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, code: "bad-request", error: "message must be a non-empty string" }),
+      };
+    }
+    try {
+      const r = await ctx.chat(b.message, ctx.now());
+      return { status: 200, contentType: "application/json", body: JSON.stringify({ reply: r.reply, threadId: r.threadId }) };
+    } catch (err) {
+      return chatErrorResponse(err);
+    }
   }
 
   if (method === "GET" && path === "/api/chat") {
