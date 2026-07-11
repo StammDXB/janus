@@ -48,9 +48,9 @@ import type { SkillTier } from "../kernel/skills/skill.js";
 import { reindexSkills, searchSkills } from "../kernel/skills/index-db.js";
 import { proposeSkill, applySkill } from "../kernel/skills/promote.js";
 import type { SkillEvalSpec } from "../kernel/skills/eval-spec.js";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFile } from "node:child_process";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { homedir } from "node:os";
 import { repoRoot } from "../config/paths.js";
 import { constitutionIntro } from "../kernel/onboarding/intro.js";
@@ -61,7 +61,7 @@ import { activateIntegration, installIntegration, revokeIntegration } from "../k
 import { APPLE_REMINDERS_ARTIFACT, APPLE_CALENDAR_ARTIFACT } from "../kernel/integrations/apple.js";
 import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "../kernel/control/schedule.js";
 import { runScheduledJob } from "../kernel/control/scheduler.js";
-import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist } from "../kernel/control/launchd.js";
+import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist, renderPanelLauncherScript } from "../kernel/control/launchd.js";
 import { gatherPanelData } from "../kernel/panel/data.js";
 import { renderPanel } from "../kernel/panel/render.js";
 import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
@@ -1153,7 +1153,10 @@ export function buildProgram(): Command {
           process.exitCode = 1;
           return;
         }
-        const plist = renderPanelDaemonPlist({ execPath: process.execPath, cliPath, dataRoot, port });
+        const launcherPath = join(dataRoot, "control", "panel.launcher.sh");
+        mkdirSync(dirname(launcherPath), { recursive: true });
+        writeFileSync(launcherPath, renderPanelLauncherScript({ cliPath, dataRoot, port }), { mode: 0o755 });
+        const plist = renderPanelDaemonPlist({ launcherPath, dataRoot });
         const p = installLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: "panel", plist });
         appendLedger(dataRoot, { type: "panel-daemon-installed", detail: `port ${port}`, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
         console.log(`panel daemon loaded: ${p}`);

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, launchdPlistPath,
-  launchdLabel, scheduleLaunchdProgram, type LaunchctlRunner,
+  launchdLabel, scheduleLaunchdProgram, renderPanelLauncherScript, type LaunchctlRunner,
 } from "../src/kernel/control/launchd.js";
 
 class FakeLaunchctl implements LaunchctlRunner {
@@ -50,5 +50,16 @@ describe("launchd", () => {
       expect(runner.unloaded).toEqual([launchdPlistPath(home, "nightly-reflect")]);
       expect(existsSync(p)).toBe(false);
     } finally { rmSync(home, { recursive: true, force: true }); }
+  });
+
+  it("renderPanelLauncherScript resolves node at fire time, not install time", () => {
+    const sh = renderPanelLauncherScript({
+      cliPath: "/repo/engine/dist/cli/janus.js", dataRoot: "/d", port: 7777,
+    });
+    expect(sh).toContain("sort -V | tail -1");
+    expect(sh).toContain('exec "$NODE"');
+    expect(sh).toContain("/repo/engine/dist/cli/janus.js");
+    expect(sh).toContain("panel serve --port 7777");
+    expect(sh).toContain('--data "/d"');
   });
 });

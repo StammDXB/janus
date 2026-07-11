@@ -81,16 +81,40 @@ export function uninstallLaunchdJob(args: { runner: LaunchctlRunner; home: strin
   if (existsSync(p)) rmSync(p);
 }
 
+// Pure renderer for the panel daemon's launcher shell script. launchd bakes
+// ProgramArguments in at INSTALL time; if we point it straight at
+// process.execPath (an .nvm path), a later Node upgrade or nvm alias change
+// leaves launchd thrash-respawning a node binary that no longer exists. This
+// script defers node resolution to FIRE time instead: nvm's newest install
+// first, then whatever `node` is on PATH, then common Homebrew locations.
+export function renderPanelLauncherScript(args: {
+  cliPath: string; dataRoot: string; port: number;
+}): string {
+  return [
+    "#!/bin/sh",
+    "# Janus panel launcher — resolves node at exec time so a Node upgrade never leaves launchd thrash-respawning a ghost.",
+    'NODE="$(ls -d "$HOME/.nvm/versions/node"/*/bin/node 2>/dev/null | sort -V | tail -1)"',
+    '[ -x "$NODE" ] || NODE="$(command -v node)"',
+    '[ -x "$NODE" ] || NODE=/opt/homebrew/bin/node',
+    '[ -x "$NODE" ] || NODE=/usr/local/bin/node',
+    '[ -x "$NODE" ] || { echo "janus panel launcher: no node found" >&2; exit 1; }',
+    `exec "$NODE" "${args.cliPath}" panel serve --port ${args.port} --data "${args.dataRoot}"`,
+    "",
+  ].join("\n");
+}
+
 // Pure renderer for the always-on panel daemon. Unlike renderLaunchdPlist (a
 // once-a-day cron via StartCalendarInterval), this is a supervised long-running
 // daemon: RunAtLoad starts it at login, KeepAlive restarts it if it ever exits —
 // so the loopback panel URL always responds and survives reboots. The job is
 // loopback-only (the `panel serve` command binds 127.0.0.1 and is token-gated).
-// ProgramArguments invoke: <node> <cli> panel serve --port <port> --data <dataRoot>.
+// ProgramArguments invoke the launcher script via /bin/sh — node itself is
+// resolved inside the script at fire time (see renderPanelLauncherScript), not
+// baked in here at install time.
 export function renderPanelDaemonPlist(args: {
-  execPath: string; cliPath: string; dataRoot: string; port: number;
+  launcherPath: string; dataRoot: string;
 }): string {
-  const argv = [args.execPath, args.cliPath, "panel", "serve", "--port", String(args.port), "--data", args.dataRoot];
+  const argv = ["/bin/sh", args.launcherPath];
   const argLines = argv.map((a) => `    <string>${a}</string>`).join("\n");
   const logBase = join(args.dataRoot, "control", "panel.daemon");
   return [

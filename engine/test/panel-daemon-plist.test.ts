@@ -5,23 +5,18 @@ import { renderPanelDaemonPlist } from "../src/kernel/control/launchd.js";
 
 describe("renderPanelDaemonPlist", () => {
   const plist = renderPanelDaemonPlist({
-    execPath: "/usr/bin/node",
-    cliPath: "/Users/x/janus/engine/dist/cli/janus.js",
+    launcherPath: "/Users/x/janus/data/control/panel.launcher.sh",
     dataRoot: "/Users/x/janus/data",
-    port: 7777,
   });
 
   it("labels the agent com.janus.panel", () => {
     expect(plist).toContain("<string>com.janus.panel</string>");
   });
 
-  it("invokes `panel serve` on the given port and data root", () => {
-    expect(plist).toContain("<string>panel</string>");
-    expect(plist).toContain("<string>serve</string>");
-    expect(plist).toContain("<string>--port</string>");
-    expect(plist).toContain("<string>7777</string>");
-    expect(plist).toContain("<string>--data</string>");
-    expect(plist).toContain("<string>/Users/x/janus/data</string>");
+  it("execs the launcher script via /bin/sh, not an nvm-pinned node path", () => {
+    expect(plist).toContain("<string>/bin/sh</string>");
+    expect(plist).toContain("<string>/Users/x/janus/data/control/panel.launcher.sh</string>");
+    expect(plist).not.toContain(".nvm");
   });
 
   it("is a supervised daemon: RunAtLoad + KeepAlive true", () => {
