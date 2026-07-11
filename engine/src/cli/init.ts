@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { seedRoot } from "../config/paths.js";
 import { seedControlConfig } from "../kernel/control/config.js";
+import { seedVaultsConfig } from "../kernel/corpus/vaults.js";
 import { seedPanelLayout } from "../kernel/panel/layout.js";
 import { writeUserModel, userModelPath } from "../kernel/usermodel/model.js";
 
@@ -40,6 +41,8 @@ export function initData(dataRoot: string): { created: string[]; skipped: string
   else skipped.push("control/config.json");
   if (seedPanelLayout(dataRoot)) created.push("control/panel.layout.json");
   else skipped.push("control/panel.layout.json");
+  if (seedVaultsConfig(dataRoot)) created.push("control/vaults.json");
+  else skipped.push("control/vaults.json");
 
   // Seed empty USER-MODEL.md in both execution realms (idempotent)
   const seedNow = "1970-01-01T00:00:00.000Z";
