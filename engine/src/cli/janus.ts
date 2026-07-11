@@ -20,7 +20,7 @@ import type { LLMPort } from "../kernel/model/port.js";
 import { FakeAdapter } from "../kernel/model/adapters/fake.js";
 import { buildCases } from "../kernel/eval/cases.js";
 import { runEvalSuite, gradeAgainstBaseline } from "../kernel/eval/runner.js";
-import { defaultBaselinePath, loadBaseline, saveBaseline } from "../kernel/eval/baseline.js";
+import { defaultBaselinePath, loadBaseline, saveBaseline, rebaseBaseline } from "../kernel/eval/baseline.js";
 import { LlmJudge, FakeJudge } from "../kernel/eval/judge.js";
 import type { EvalTier, SuiteVerdict } from "../kernel/eval/types.js";
 import { buildAnticipationResults } from "../kernel/anticipation/eval-results.js";
@@ -342,9 +342,9 @@ export function buildProgram(): Command {
       await runChatLoop(session, dataRoot, llm);
     });
 
-  program.command("eval").description("run the behavioral eval suite and grade against the baseline")
+  const evalCmd = program.command("eval").description("run the behavioral eval suite and grade against the baseline")
     .option("--live", "also run the live tier (real Claude + LLM judge)", false)
-    .option("--update-baseline", "write current scores as the new baseline", false)
+    .option("--update-baseline", "write current scores as the new baseline (only on a passing verdict)", false)
     .option("--baseline <path>", "baseline file path")
     .option("--data <path>", "data root (used for the anticipation metrics read from the ledger)")
     .action(async (opts) => {
@@ -363,10 +363,40 @@ export function buildProgram(): Command {
       const verdict = gradeAgainstBaseline(all, loadBaseline(baselinePath));
       console.log(formatEvalReport(verdict));
       if (opts.updateBaseline) {
-        saveBaseline(baselinePath, all);
-        console.log(`baseline updated: ${baselinePath}`);
+        if (verdict.pass) {
+          saveBaseline(baselinePath, all);
+          console.log(`baseline updated: ${baselinePath}`);
+        } else {
+          console.log("baseline NOT updated: verdict FAIL — fix the regression or use `janus eval rebase` (operator-only)");
+        }
       }
       process.exitCode = verdict.pass ? 0 : 1;
+    });
+
+  evalCmd.command("rebase")
+    .description("operator-only: explicitly lower a recorded baseline floor (requires --reason)")
+    .argument("<id>", "eval case id")
+    .argument("<score>", "new floor score")
+    .requiredOption("--reason <text>", "why this floor is being lowered")
+    .option("--baseline <path>", "baseline file path")
+    .option("--data <path>", "data root")
+    .action((id: string, scoreArg: string, opts) => {
+      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const baselinePath = opts.baseline ?? defaultBaselinePath();
+      const now = new Date().toISOString();
+      const score = Number(scoreArg);
+      const { previous, next } = rebaseBaseline(baselinePath, id, score, {
+        operator: "lucas",
+        reason: opts.reason,
+        now,
+      });
+      appendLedger(dataRoot, {
+        type: "baseline-rebase",
+        detail: `${id}: ${previous} -> ${next}`,
+        autonomyLevel: "OPERATOR",
+        payload: { id, previous, next, reason: opts.reason },
+      }, now);
+      console.log(`rebased ${id}: ${previous} -> ${next}`);
     });
 
   program.command("pause").description("engage the killswitch — hard-abort the next model call")

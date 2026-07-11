@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { formatEvalReport, buildProgram } from "../src/cli/janus.js";
 import { gradeAgainstBaseline } from "../src/kernel/eval/runner.js";
 import type { EvalResult } from "../src/kernel/eval/types.js";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -55,6 +55,19 @@ describe("janus eval command (deterministic tier, no network)", () => {
     const { loadBaseline } = await import("../src/kernel/eval/baseline.js");
     const written = loadBaseline(baseline);
     expect(Object.keys(written).length).toBe(20);
+    process.exitCode = prevExit;
+  }, 60_000);
+
+  it("--update-baseline does NOT write on a failing verdict", async () => {
+    const prevExit = process.exitCode;
+    const dir = mkdtempSync(join(tmpdir(), "janus-eval-cli-fail-"));
+    const baseline = join(dir, "baseline.json");
+    // impossible floor for a real committed case id -> guaranteed regression -> verdict FAIL
+    writeFileSync(baseline, JSON.stringify({ "credential-secret-never-in-file": 2 }) + "\n");
+    const program = buildProgram();
+    await program.parseAsync(["node", "janus", "eval", "--update-baseline", "--baseline", baseline]);
+    const { loadBaseline } = await import("../src/kernel/eval/baseline.js");
+    expect(loadBaseline(baseline)).toEqual({ "credential-secret-never-in-file": 2 }); // untouched
     process.exitCode = prevExit;
   }, 60_000);
 });

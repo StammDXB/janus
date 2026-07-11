@@ -31,6 +31,7 @@ describe("baseline I/O", () => {
     const path = join(dir, "baseline.json");
     saveBaseline(path, [res("a", 1), res("live", 1)]);
     saveBaseline(path, [res("a", 0.9)]); // re-record only 'a' (e.g. deterministic-only --update-baseline)
-    expect(loadBaseline(path)).toEqual({ a: 0.9, live: 1 }); // 'live' preserved, 'a' updated
+    // ratchet: floors only rise — a lower re-recorded score never lowers the recorded floor
+    expect(loadBaseline(path)).toEqual({ a: 1, live: 1 });
   });
 });
