@@ -2,11 +2,15 @@
 //
 // Production AgentPort: spawns a detached session-runner process (D2) per
 // turn and speaks the ndjson IPC protocol over its stdio. This file owns
-// spawning + parsing only. Governance is enforced elsewhere: the realm wall
-// and pre-flight killswitch/budget checks live in makeGovernedAgentPort
+// spawning + parsing only. Most governance is enforced elsewhere: the realm
+// wall and pre-flight killswitch/budget checks live in makeGovernedAgentPort
 // (wraps this port, runs BEFORE startTurn is called); per-tool-call
 // governance runs inside the runner itself via decideToolUse (D4), because
 // that decision executes in-process there, not across the IPC boundary.
+// The one exception is the scoped-workdir guard (D7, validateWorkDir): it
+// must run here, synchronously before the spec is written/spawned, since
+// this is the only place turnArgs.cwd is available before it becomes the
+// sandbox's allowWrite root inside the runner subprocess.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +18,7 @@ import { dirname, extname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { repoRoot } from "../../../config/paths.js";
+import { validateWorkDir } from "../../control/agent-guard.js";
 import { loadModelPolicy } from "../../model/policy.js";
 import { resolveModel } from "../../model/router.js";
 import type { AgentEvent, AgentPort, AgentTurnArgs, AgentTurnHandle, AgentTurnResult } from "../port.js";
@@ -136,6 +141,8 @@ export class RunnerAgentPort implements AgentPort {
   constructor(private readonly args: RunnerAgentPortArgs) {}
 
   async startTurn(turnArgs: AgentTurnArgs): Promise<AgentTurnHandle> {
+    validateWorkDir(turnArgs.cwd);
+
     const policy = loadModelPolicy(this.args.dataRoot);
     const resolved = resolveModel(policy, turnArgs.task, { envOverride: process.env.JANUS_MODEL });
 

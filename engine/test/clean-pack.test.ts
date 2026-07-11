@@ -30,6 +30,7 @@ describe("open-source clean-pack", () => {
       "engine/src/cli/janus.ts",                       // references JANUS_CRED_SECRET env-var name + cred help text
       "engine/src/kernel/control/credentials.ts",      // "secret" keyword usage; stores no secret value (Keychain only)
       "engine/src/kernel/control/keychain.ts",         // Keychain wrapper; keyword usage only
+      "engine/src/kernel/control/file-keychain.ts",    // test-only file-backed KeychainPort; "secret" keyword usage only, no real secret value
       "engine/src/kernel/eval/cases.ts",               // obviously-fake fixture sk-FAKEKEY... for the secret-strip eval
       "engine/src/kernel/panel/render-live.ts",        // embeds token in client-side JS template; no real secret value
       "engine/src/kernel/panel/server-core.ts",        // token auth handler; keyword usage only, no real secret value

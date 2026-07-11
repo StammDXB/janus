@@ -203,4 +203,25 @@ describe("agent/adapters/runner-agent-port.ts — AgentPort backed by the detach
       permissionDenialCount: 0,
     });
   });
+
+  it("startTurn rejects (fail-closed, D7) instead of spawning when cwd is the engine repo dir", async () => {
+    const { RunnerAgentPort } = await import("../src/kernel/agent/adapters/runner-agent-port.js");
+    const { WorkDirRejectedError } = await import("../src/kernel/control/agent-guard.js");
+    const keychainFile = join(workDir, "keychain.json");
+    const port = new RunnerAgentPort({
+      dataRoot,
+      jobId: "job-test-rejected-cwd",
+      engineModule: SCRIPTED_ENGINE,
+      keychain: { file: keychainFile },
+    });
+
+    await expect(
+      port.startTurn({
+        prompt: "hello",
+        task: "task",
+        realm: "business",
+        cwd: ENGINE_CWD,
+      }),
+    ).rejects.toThrow(WorkDirRejectedError);
+  });
 });
