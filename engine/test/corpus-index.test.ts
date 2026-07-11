@@ -64,4 +64,18 @@ describe("corpus index", () => {
   it("corpusIndexPath points at data/.index/corpus.db", () => {
     expect(corpusIndexPath(dataRoot)).toBe(join(dataRoot, ".index", "corpus.db"));
   });
+
+  it("gates a secret split across a chunk boundary (whole-file gate)", () => {
+    // A secret inside a single physical line longer than MAX_CHUNK_CHARS is
+    // hard-split on a raw character boundary, bisecting the token so neither
+    // per-chunk fragment trips containsSecret. The whole-file gate must catch it.
+    const secret = "sk-ABCDEFGHIJKLMNOP1234567890";
+    const line = "a ".repeat(995) + secret; // 1990 + 29 = 2019 chars, token straddles index 2000
+    writeFileSync(join(vaultDir, "oversize.md"), line, "utf8");
+    reindexCorpus(dataRoot, vaults);
+    // The leaked tail fragment must NOT be searchable.
+    expect(searchCorpus(dataRoot, "business", "HIJKLMNOP1234567890", 5)).toHaveLength(0);
+    // And neither must the head fragment.
+    expect(searchCorpus(dataRoot, "business", "sk-ABCDEFG", 5)).toHaveLength(0);
+  });
 });

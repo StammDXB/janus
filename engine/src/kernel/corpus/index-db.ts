@@ -101,6 +101,15 @@ export function reindexCorpus(dataRoot: string, vaults: VaultConfig[]): IngestRe
           skippedFiles++;
           continue;
         }
+        // Whole-file gate FIRST: a secret inside a single line longer than
+        // MAX_CHUNK_CHARS is hard-split on a raw character boundary, bisecting
+        // the token so neither per-chunk fragment trips containsSecret. Gating
+        // the whole file text closes that boundary-split evasion — no fragment
+        // of a secret-bearing file can ever enter corpus.db.
+        if (containsSecret(text)) {
+          secretsSkipped++;
+          continue;
+        }
         const meta = { relPath: walked.relPath, vault: vault.name, realm: vault.realm };
         for (const chunk of chunkMarkdown(text, meta)) {
           if (containsSecret(chunk.text)) {
