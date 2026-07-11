@@ -10,6 +10,15 @@ import type { Tool, ToolCtx } from "./types.js";
 import { parseToolRequest } from "./parse.js";
 import { dispatchTool } from "./dispatch.js";
 
+// Appended to the system prompt for the one final, tool-free completion after
+// the round budget is spent.
+const FINAL_ANSWER_DIRECTIVE =
+  "## Tool budget spent\n" +
+  "You have used your whole tool budget for this turn: no tool calls remain. " +
+  "Answer now, in prose, using ONLY what the tool results above already gave you. " +
+  "Do NOT emit another tool call. If the results are not enough to answer fully, " +
+  "say what you did find, name what is still missing, and stop.";
+
 export async function runToolLoop(args: {
   llm: LLMPort;
   system: string;
@@ -48,9 +57,22 @@ export async function runToolLoop(args: {
     ];
   }
 
-  // Budget exhausted — return gracefully, never throw.
+  // Tool budget exhausted. A research question over a real corpus legitimately
+  // spends every round on search/read, so discarding everything gathered and
+  // replying "(budget exhausted)" throws the answer away. Spend ONE final
+  // completion asking for prose from what we already have. No tool is dispatched
+  // from it, so the round cap stays a hard cap on tool use.
+  const finalRes = await llm.complete({
+    system: `${system}\n\n${FINAL_ANSWER_DIRECTIVE}`,
+    messages: msgs,
+  });
+  if (parseToolRequest(finalRes.text) === null && finalRes.text.trim() !== "") {
+    return { text: finalRes.text, model: finalRes.model };
+  }
+
+  // The model would not stop asking for tools — return gracefully, never throw.
   return {
     text: "(tool budget exhausted — partial: I attempted too many tool steps. Please narrow the request.)",
-    model: lastModel,
+    model: finalRes.model || lastModel,
   };
 }

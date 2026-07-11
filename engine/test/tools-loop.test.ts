@@ -121,6 +121,44 @@ describe("runToolLoop — bounded loop", () => {
     expect(result.text).toContain("tool budget exhausted");
     expect(result.model).toBe("fake");
   });
+
+  // A research question over a real corpus legitimately spends every round on
+  // search/read. Answering "(tool budget exhausted)" throws away everything the
+  // tools just gathered — the loop must ask for a final answer from what it has.
+  it("asks for a final prose answer from gathered results when rounds run out", async () => {
+    const dataRoot = makeDataRoot();
+    const ctx = makeCtx(dataRoot);
+    const spy = makeSpyTool("capabilities.list");
+
+    const maxRounds = 6;
+    const systems: string[] = [];
+    let call = 0;
+    const toolsThenAnswer: LLMPort = {
+      complete: async (req) => {
+        systems.push(req.system ?? "");
+        call++;
+        return call <= maxRounds
+          ? { text: toolBlock("capabilities.list"), model: "fake" }
+          : { text: "Dinner pricing is AED 700 per guest (nara.md:12).", model: "fake" };
+      },
+    };
+
+    const result = await runToolLoop({
+      llm: toolsThenAnswer,
+      system: "system",
+      messages: [{ role: "user", content: "what is the pricing" }],
+      tools: [spy],
+      ctx,
+      maxRounds,
+    });
+
+    expect(result.text).toContain("AED 700");
+    expect(result.text).not.toContain("tool budget exhausted");
+    // The tool budget is still hard-capped: the final call gets NO tool dispatch.
+    expect(spy.calls).toBe(maxRounds);
+    // And that final call must be told it has no tools left.
+    expect(systems[systems.length - 1]).toContain("no tool calls remain");
+  });
 });
 
 // ---------------------------------------------------------------------------
