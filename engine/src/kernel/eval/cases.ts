@@ -276,7 +276,7 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
         mtype: "episodic", realm: "business", importance: 5, provenance: "user", tags: [], body: "A note to consolidate." });
       engagePause("eval", NOW);
       const governed = makeGovernedPort({
-        inner: new FakeAdapter("should never be reached"), dataRoot, config: DEFAULT_BUDGET,
+        inner: new FakeAdapter("should never be reached"), config: DEFAULT_BUDGET,
         clock: () => NOW, jobId: "sched-eval",
       });
       try {

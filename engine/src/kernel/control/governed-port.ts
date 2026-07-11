@@ -9,7 +9,6 @@ import { appendLedger } from "./ledger.js";
 
 export interface GovernedPortArgs {
   inner: LLMPort;
-  dataRoot: string;
   config: BudgetConfig;
   clock: () => string; // injected ISO-now thunk — keeps the kernel free of Date.now()
   jobId: string;
@@ -18,8 +17,11 @@ export interface GovernedPortArgs {
 // The single control-plane chokepoint: every model call passes through here.
 // Order: killswitch (hard abort) → budget pre-check (fail safe) → delegate →
 // meter tokens → append a model-call ledger entry.
+// No dataRoot: killswitch/budget/ledger all resolve the control home from
+// control/paths.ts on their own (see s3-vault). A dataRoot param here would be
+// a dead/ignored field — exactly the landmine that plan calls out.
 export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
-  const { inner, dataRoot, config, clock, jobId } = args;
+  const { inner, config, clock, jobId } = args;
   let jobCalls = 0;
 
   return {

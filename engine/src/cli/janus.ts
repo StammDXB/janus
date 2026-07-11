@@ -205,7 +205,6 @@ export function buildGuardedPort(
   });
   const governed = makeGovernedPort({
     inner: routed,
-    dataRoot,
     config: loadControlConfig().budget,
     clock: () => new Date().toISOString(),
     jobId,
