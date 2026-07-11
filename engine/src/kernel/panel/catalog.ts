@@ -23,6 +23,8 @@ export const PANEL_CATALOG: Record<string, ComponentSpec> = {
   "eval-coverage": { props: {} },
   "proposal-inbox": { props: {} },
   "ledger-tail": { props: { limit: { type: "number" } } },
+  "autonomy-dial": { props: {} },
+  "anticipation-flight-deck": { props: {} },
 };
 
 export function isCatalogComponent(type: string): boolean {

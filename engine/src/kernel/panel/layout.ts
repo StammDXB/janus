@@ -25,6 +25,8 @@ export const DEFAULT_LAYOUT: PanelLayout = {
     { type: "eval-coverage", title: "Never-downgrade coverage" },
     { type: "proposal-inbox", title: "Proposal inbox" },
     { type: "ledger-tail", title: "Autonomy ledger", limit: 15 },
+    { type: "autonomy-dial", title: "Autonomy dial" },
+    { type: "anticipation-flight-deck", title: "Flight Deck — what I'm anticipating" },
   ],
 };
 

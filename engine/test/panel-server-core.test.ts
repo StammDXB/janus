@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initData } from "../src/cli/init.js";
@@ -9,6 +9,7 @@ import {
   type PanelServerCtx,
   type PanelRequest,
 } from "../src/kernel/panel/server-core.js";
+import { layoutPath } from "../src/kernel/panel/layout.js";
 
 function makeScratch(): string {
   const d = mkdtempSync(join(tmpdir(), "janus-server-core-"));
@@ -150,6 +151,28 @@ describe("handlePanelRequest — routes", () => {
       expect(res.status).toBe(500);
       expect(res.body).toContain("internal error");
       expect(res.body).not.toContain("BOOM");
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it("15: GET /api/cockpit returns layout-driven html honoring the operator layout, and only it", async () => {
+    const d = makeScratch();
+    try {
+      writeFileSync(
+        layoutPath(d),
+        JSON.stringify({
+          version: 1,
+          title: "X",
+          panels: [{ type: "killswitch-state", title: "My Custom Killswitch Title" }],
+        }),
+      );
+      const req: PanelRequest = { method: "GET", path: "/api/cockpit", query: { token: "testtoken" } };
+      const res = await handlePanelRequest(req, fakeCtx(d));
+      expect(res.status).toBe(200);
+      const html = (JSON.parse(res.body) as { html: string }).html;
+      expect(html).toContain("My Custom Killswitch Title");
+      expect(html).not.toContain("Proposal inbox");
     } finally {
       rmSync(d, { recursive: true, force: true });
     }

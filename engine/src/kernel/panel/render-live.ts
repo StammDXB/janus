@@ -68,7 +68,47 @@ function renderLedger(d: PanelData, node: PanelNode, title: string): string {
   return card(title, `<ul class="ledger">${rows || '<li class="muted">(empty)</li>'}</ul>`);
 }
 
-function renderCockpitNode(node: PanelNode, d: PanelData): string {
+// Autonomy dial (control/dial.json) — capability -> level (A0-A5).
+function renderDial(d: PanelData, title: string): string {
+  const dial = d.dial ?? [];
+  if (dial.length === 0) return card(title, `<p class="muted">(empty)</p>`);
+  const rows = dial
+    .map((e) => `<li><span class="muted">${escapeHtml(e.capability)}</span> <span class="tag">${escapeHtml(e.level)}</span></li>`)
+    .join("");
+  return card(title, `<ul>${rows}</ul>`);
+}
+
+// Anticipation flight-deck — readiness score + tray/prediction items. `d.anticipation`
+// is required on PanelData, but rendered defensively (`?? { readiness: null, items: [] }`)
+// so a caller mid-migration (or a hand-built test fixture) never crashes the renderer.
+function renderAnticipation(d: PanelData, title: string): string {
+  const a = d.anticipation ?? { readiness: null, items: [] };
+  const readinessPct = a.readiness != null ? `${Math.round(a.readiness * 100)}%` : "—";
+  let body: string;
+  if (a.items && a.items.length > 0) {
+    const rows = a.items
+      .map((item) => {
+        const badge = item.kind === "tray"
+          ? `<span class="tag">tray</span>`
+          : `<span class="tag">pred ${Math.round((item.confidence ?? 0) * 100)}%</span>`;
+        const feedbackBtns = item.kind === "tray"
+          ? ` <button data-action="feedback" data-up="true" data-outbox-id="${escapeHtml(item.outboxId ?? "")}">👍</button>` +
+            ` <button data-action="feedback" data-up="false" data-outbox-id="${escapeHtml(item.outboxId ?? "")}">👎</button>`
+          : "";
+        return `<li>${escapeHtml(item.title)} ${badge}${feedbackBtns}</li>`;
+      })
+      .join("");
+    body = `<ul>${rows}</ul>`;
+  } else {
+    body = `<p class="muted">(nothing anticipated yet)</p>`;
+  }
+  return card(title, `<p class="muted">Readiness: ${escapeHtml(readinessPct)}</p>${body}`);
+}
+
+// Exported so server-core.ts's GET /api/cockpit route can render the same
+// layout-governed markup the initial page load and the live-refresh poll use —
+// a single renderer, not a duplicated client-side copy.
+export function renderCockpitNode(node: PanelNode, d: PanelData): string {
   const title = node.title ?? node.type;
   switch (node.type) {
     case "killswitch-state": return renderKillswitch(d, title);
@@ -76,6 +116,8 @@ function renderCockpitNode(node: PanelNode, d: PanelData): string {
     case "eval-coverage": return renderCoverage(d, title);
     case "proposal-inbox": return renderProposals(d, title);
     case "ledger-tail": return renderLedger(d, node, title);
+    case "autonomy-dial": return renderDial(d, title);
+    case "anticipation-flight-deck": return renderAnticipation(d, title);
     default: return card(title, `<p class="bad">unknown component "${escapeHtml(node.type)}"</p>`);
   }
 }
@@ -130,119 +172,20 @@ function buildScript(token: string): string {
   return `
 const TOKEN = "${token}";
 
-function esc(s) {
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function buildCockpitHtml(d) {
-  var sections = [];
-
-  // Killswitch
-  var ksState = d.killswitch && d.killswitch.paused
-    ? '<span class="bad">PAUSED</span> &mdash; ' + esc(d.killswitch.reason)
-    : '<span class="ok">ACTIVE</span>';
-  sections.push('<section class="card"><h2>Killswitch</h2><p class="big">' + ksState + '</p></section>');
-
-  // Budget
-  if (d.budget) {
-    var b = d.budget;
-    sections.push('<section class="card"><h2>Budget (today)</h2>'
-      + '<p class="big">' + esc(b.calls) + ' / ' + esc(b.callCap) + ' calls</p>'
-      + '<p class="muted">' + esc(b.tokens) + ' / ' + esc(b.tokenCap) + ' tokens &middot; ' + esc(b.day) + '</p>'
-      + '</section>');
-  }
-
-  // Coverage
-  if (d.coverage) {
-    var c = d.coverage;
-    var pct = Math.round((c.coverageRatio || 0) * 100);
-    var verdict = c.pass ? '<span class="ok">PASS</span>' : '<span class="bad">FAIL</span>';
-    sections.push('<section class="card"><h2>Never-downgrade coverage</h2>'
-      + '<p class="big">' + esc(pct) + '% gated &middot; ' + verdict + '</p>'
-      + '<p class="muted">' + esc(c.caseCount) + ' cases &middot; pass-rate ' + esc(Math.round((c.passRate || 0) * 100)) + '%</p>'
-      + '</section>');
-  }
-
-  // Autonomy dial (control/dial.json) — capability -> level (A0-A5)
-  if (d.dial && d.dial.length) {
-    var dialRows = d.dial.map(function(e) {
-      return '<li><span class="muted">' + esc(e.capability) + '</span> <span class="tag">' + esc(e.level) + '</span></li>';
-    }).join('');
-    sections.push('<section class="card"><h2>Autonomy dial</h2><ul>' + dialRows + '</ul></section>');
-  }
-
-  // Proposals
-  if (d.proposals) {
-    var proposalRows = d.proposals.length === 0
-      ? '<p class="muted">(empty)</p>'
-      : '<ul>' + d.proposals.map(function(p) {
-          var action = p.disposition === 'auto-merge-eligible'
-            ? '<button data-action="approve-proposal" data-id="' + esc(p.id) + '">Approve</button>'
-            : p.disposition === 'applied'
-              ? '<span class="ok">✓ applied</span>'
-              : '<span class="muted">awaiting review</span>';
-          return '<li><code>' + esc(p.id) + '</code> &mdash; ' + esc(p.intent)
-            + ' <span class="tag">' + esc(p.disposition) + '</span> ' + action + '</li>';
-        }).join('') + '</ul>';
-    sections.push('<section class="card"><h2>Proposal inbox</h2>' + proposalRows + '</section>');
-  }
-
-  // Ledger tail (last 15 newest-first)
-  if (d.ledger) {
-    var tail = d.ledger.slice(-15).reverse();
-    var ledgerRows = tail.length === 0
-      ? '<li class="muted">(empty)</li>'
-      : tail.map(function(e) {
-          return '<li><span class="muted">#' + esc(e.seq) + ' ' + esc(e.ts) + '</span>'
-            + ' <b>[' + esc(e.type) + ']</b> ' + esc(e.detail) + '</li>';
-        }).join('');
-    sections.push('<section class="card"><h2>Autonomy ledger</h2><ul class="ledger">' + ledgerRows + '</ul></section>');
-  }
-
-  // Anticipation flight-deck
-  if (d.anticipation) {
-    var a = d.anticipation;
-    var readinessPct = a.readiness != null ? Math.round(a.readiness * 100) + '%' : '—';
-    var flightRows = '';
-    if (a.items && a.items.length > 0) {
-      flightRows = a.items.map(function(item) {
-        var badge = item.kind === 'tray'
-          ? '<span class="tag">tray</span>'
-          : '<span class="tag">pred ' + Math.round((item.confidence || 0) * 100) + '%</span>';
-        var feedbackBtns = item.kind === 'tray'
-          ? ' <button data-action="feedback" data-up="true" data-outbox-id="' + esc(item.outboxId || '') + '">👍</button>'
-            + ' <button data-action="feedback" data-up="false" data-outbox-id="' + esc(item.outboxId || '') + '">👎</button>'
-          : '';
-        return '<li>' + esc(item.title) + ' ' + badge + feedbackBtns + '</li>';
-      }).join('');
-      flightRows = '<ul>' + flightRows + '</ul>';
-    } else {
-      flightRows = '<p class="muted">(nothing anticipated yet)</p>';
-    }
-    sections.push('<section class="card"><h2>Flight Deck — what I&#39;m anticipating</h2>'
-      + '<p class="muted">Readiness: ' + esc(readinessPct) + '</p>'
-      + flightRows
-      + '</section>');
-  }
-
-  return sections.join('\\n');
-}
-
+// Single renderer: the server builds every card (killswitch, budget, coverage,
+// proposals, ledger, autonomy dial, flight-deck) via renderCockpitNode, keyed
+// off the operator-governed layout file. The client only asks for fresh html
+// and swaps it in — no hardcoded card list duplicated here.
 async function refreshState() {
   try {
-    const res = await fetch("/api/state?token=" + TOKEN);
+    const res = await fetch("/api/cockpit?token=" + TOKEN);
     if (!res.ok) return;
     const d = await res.json();
     const cockpit = document.getElementById("cockpit");
     if (!cockpit) return;
     cockpit.innerHTML =
       '<div class="cockpit-header"><h1>Janus Control Panel</h1></div>'
-      + '<div class="cards">' + buildCockpitHtml(d) + '</div>';
+      + '<div class="cards">' + d.html + '</div>';
   } catch (_) { /* network errors are non-fatal */ }
 }
 

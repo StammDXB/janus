@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { Realm } from "../realm.js";
-import { layoutPath, parseLayout, DEFAULT_LAYOUT } from "./layout.js";
+import { layoutPath, parseLayout, DEFAULT_LAYOUT, type PanelLayout } from "./layout.js";
 import { gatherPanelData } from "./data.js";
-import { renderLivePanel } from "./render-live.js";
+import { renderLivePanel, renderCockpitNode } from "./render-live.js";
 import type { PanelChatApi } from "./chat-binding.js";
 
 export interface PanelRequest {
@@ -51,23 +51,37 @@ export function generatePanelToken(seed: string): string {
   return createHash("sha256").update(seed).digest("hex").slice(0, 32);
 }
 
+// Reads the operator-signed layout file, falling back to DEFAULT_LAYOUT when
+// it is missing or unparseable. The sole source of layout truth for both the
+// initial page render (GET /) and the live-refresh render (GET /api/cockpit) —
+// one renderer, one layout lookup.
+function loadLayout(ctx: PanelServerCtx): PanelLayout {
+  try {
+    const contents = readFileSync(layoutPath(ctx.dataRoot), "utf8");
+    return parseLayout(contents);
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
+
 async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<PanelResponse> {
   const { method, path } = req;
 
   if (method === "GET" && path === "/") {
-    let layout = DEFAULT_LAYOUT;
-    try {
-      const contents = readFileSync(layoutPath(ctx.dataRoot), "utf8");
-      layout = parseLayout(contents);
-    } catch {
-      // file missing or unparseable — fall back to DEFAULT_LAYOUT
-    }
+    const layout = loadLayout(ctx);
     const data = await gatherPanelData(ctx.dataRoot, ctx.now(), ctx.realm);
     return {
       status: 200,
       contentType: "text/html; charset=utf-8",
       body: renderLivePanel(layout, data, ctx.token),
     };
+  }
+
+  if (method === "GET" && path === "/api/cockpit") {
+    const layout = loadLayout(ctx);
+    const data = await gatherPanelData(ctx.dataRoot, ctx.now(), ctx.realm);
+    const html = layout.panels.map((n) => renderCockpitNode(n, data)).join("\n");
+    return { status: 200, contentType: "application/json", body: JSON.stringify({ html }) };
   }
 
   if (method === "GET" && path === "/api/state") {

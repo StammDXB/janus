@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { renderLivePanel } from "../src/kernel/panel/render-live.js";
-import { DEFAULT_LAYOUT } from "../src/kernel/panel/layout.js";
+import { DEFAULT_LAYOUT, type PanelLayout } from "../src/kernel/panel/layout.js";
 import type { PanelData } from "../src/kernel/panel/data.js";
 
 const data: PanelData = {
@@ -34,10 +34,10 @@ describe("renderLivePanel", () => {
     expect(html).toContain('data-action="reflect"');
   });
 
-  it("5: output contains fetch( and /api/state (polling script)", () => {
+  it("5: output contains fetch( and /api/cockpit (single-renderer polling script)", () => {
     const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
     expect(html).toContain("fetch(");
-    expect(html).toContain("/api/state");
+    expect(html).toContain("/api/cockpit");
   });
 
   it("6: output contains the token string 'abc123testtoken' when passed as token arg", () => {
@@ -69,9 +69,9 @@ describe("renderLivePanel", () => {
     expect(html).toContain('getElementById("cockpit")');
   });
 
-  it("11: script polls /api/state endpoint", () => {
+  it("11: script polls /api/cockpit endpoint (the server-rendered, layout-governed html)", () => {
     const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
-    expect(html).toContain("/api/state");
+    expect(html).toContain("/api/cockpit");
   });
 
   it("12: script does NOT reference getElementById('ks-state') — dead id eliminated", () => {
@@ -153,5 +153,58 @@ describe("renderLivePanel", () => {
     const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
     expect(html).toContain("$0.0456");
     expect(html).toContain("(real)");
+  });
+
+  it("22: client script no longer contains the duplicated hardcoded card builder (single renderer)", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data, "abc123testtoken");
+    expect(html).not.toContain("function buildCockpitHtml");
+  });
+
+  it("23: autonomy-dial node renders capability/level rows from d.dial", () => {
+    const layout: PanelLayout = { version: 1, title: "T", panels: [{ type: "autonomy-dial", title: "Autonomy dial" }] };
+    const withDial: PanelData = { ...data, dial: [{ capability: "external-send", level: "A0" }] };
+    const html = renderLivePanel(layout, withDial, "abc123testtoken");
+    expect(html).toContain("Autonomy dial");
+    expect(html).toContain("external-send");
+    expect(html).toContain("A0");
+  });
+
+  it("24: autonomy-dial node renders without throwing (empty state) when d.dial is absent", () => {
+    const layout: PanelLayout = { version: 1, title: "T", panels: [{ type: "autonomy-dial", title: "Autonomy dial" }] };
+    let html = "";
+    expect(() => { html = renderLivePanel(layout, data, "abc123testtoken"); }).not.toThrow();
+    expect(html).toContain("Autonomy dial");
+  });
+
+  it("25: anticipation-flight-deck node renders readiness percentage and tray items", () => {
+    const layout: PanelLayout = {
+      version: 1,
+      title: "T",
+      panels: [{ type: "anticipation-flight-deck", title: "Flight Deck — what I'm anticipating" }],
+    };
+    const withAnticipation: PanelData = {
+      ...data,
+      anticipation: {
+        readiness: 0.42,
+        items: [{ kind: "tray", id: "i1", title: "Draft reply to Lucas", outboxId: "ob-1" }],
+      },
+    };
+    const html = renderLivePanel(layout, withAnticipation, "abc123testtoken");
+    expect(html).toContain("Flight Deck");
+    expect(html).toContain("42%");
+    expect(html).toContain("Draft reply to Lucas");
+    expect(html).toContain("tray");
+  });
+
+  it("26: anticipation-flight-deck node renders the empty state when there are no items and no readiness data", () => {
+    const layout: PanelLayout = {
+      version: 1,
+      title: "T",
+      panels: [{ type: "anticipation-flight-deck", title: "Flight Deck" }],
+    };
+    // `data` has no `anticipation` field at all (mirrors real callers that predate T7).
+    const html = renderLivePanel(layout, data, "abc123testtoken");
+    expect(html).toContain("Flight Deck");
+    expect(html).toContain("nothing anticipated yet");
   });
 });
