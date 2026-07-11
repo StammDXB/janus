@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock the entire SDK module before importing the adapter.
 vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
@@ -10,12 +10,12 @@ import { ClaudeAdapter, buildPrompt, buildQueryOptions } from "../src/kernel/mod
 
 const mockQuery = vi.mocked(query);
 
-const baseReq = { system: "sys", messages: [{ role: "user" as const, content: "hello" }] };
+const baseReq = { system: "sys", messages: [{ role: "user" as const, content: "hello" }], model: "claude-opus-4-8" };
 
 describe("ClaudeAdapter", () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it("returns text and model when SDK yields a success result", async () => {
+  it("returns text and echoes req.model when SDK yields a success result", async () => {
     mockQuery.mockImplementation(async function* () {
       yield { type: "result", subtype: "success", result: "hi" };
     });
@@ -71,6 +71,18 @@ describe("ClaudeAdapter", () => {
   });
 });
 
+describe("ClaudeAdapter — requires req.model (all calls route through the policy router)", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it("rejects with req.model missing, without touching the SDK, when model is absent", async () => {
+    const adapter = new ClaudeAdapter();
+    await expect(
+      adapter.complete({ system: "sys", messages: [{ role: "user", content: "hello" }] }),
+    ).rejects.toThrow(/req\.model missing/);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+});
+
 describe("buildQueryOptions — advertises no tools to the model context", () => {
   it("removes tools from context via tools:[], not the allowedTools auto-approval knob", () => {
     const opts = buildQueryOptions("claude-opus-4-8");
@@ -78,31 +90,6 @@ describe("buildQueryOptions — advertises no tools to the model context", () =>
     expect("allowedTools" in opts).toBe(false);
     expect(opts.maxTurns).toBe(2);
     expect(opts.settingSources).toEqual([]);
-  });
-});
-
-describe("ClaudeAdapter — JANUS_MODEL env override", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-  afterEach(() => { delete process.env.JANUS_MODEL; });
-
-  it("uses JANUS_MODEL when set", async () => {
-    process.env.JANUS_MODEL = "claude-sonnet-4-6";
-    mockQuery.mockImplementation(async function* () {
-      yield { type: "result", subtype: "success", result: "ok" };
-    });
-    const adapter = new ClaudeAdapter();
-    const res = await adapter.complete(baseReq);
-    expect(res.model).toBe("claude-sonnet-4-6");
-  });
-
-  it("falls back to claude-opus-4-8 when JANUS_MODEL is not set", async () => {
-    delete process.env.JANUS_MODEL;
-    mockQuery.mockImplementation(async function* () {
-      yield { type: "result", subtype: "success", result: "ok" };
-    });
-    const adapter = new ClaudeAdapter();
-    const res = await adapter.complete(baseReq);
-    expect(res.model).toBe("claude-opus-4-8");
   });
 });
 

@@ -9,7 +9,8 @@ import { ChatSession } from "../kernel/chat.js";
 import { initData } from "./init.js";
 import { isEntrypoint } from "./is-entrypoint.js";
 import { ClaudeAdapter } from "../kernel/model/adapters/claude.js";
-import { makeRouter } from "../kernel/model/router.js";
+import { makeRouter, makePolicyRouter } from "../kernel/model/router.js";
+import { loadModelPolicy } from "../kernel/model/policy.js";
 import { rememberMemory } from "../kernel/memory/remember.js";
 import { retrieveMemory } from "../kernel/memory/retrieve.js";
 import { reflectMemory } from "../kernel/memory/reflect.js";
@@ -176,13 +177,33 @@ export async function runOnboardCommand(args: {
   }
 }
 
-// Build the per-command model port: router → governed (killswitch/budget/ledger) → realm guard.
-// The realm guard is the OUTERMOST layer so a personal-realm call is refused fail-closed
+// Build the per-command model port: policy router (task class -> model) →
+// governed (killswitch/budget/ledger) → realm guard. The realm guard is the
+// OUTERMOST layer so a personal-realm call is refused fail-closed
 // (PersonalRealmCloudWallError) before any cloud transit. realmOf is a thunk so chat's
-// in-session /realm switch is evaluated per call.
-function buildGuardedPort(dataRoot: string, realmOf: () => Realm, jobId: string): LLMPort {
+// in-session /realm switch is evaluated per call. `deps.adapter` lets tests inject a
+// FakeAdapter instead of a real ClaudeAdapter without touching the network.
+export function buildGuardedPort(
+  dataRoot: string,
+  realmOf: () => Realm,
+  jobId: string,
+  deps?: { adapter?: LLMPort },
+): LLMPort {
+  const policy = loadModelPolicy(dataRoot);
+  const adapter = deps?.adapter ?? new ClaudeAdapter();
+  const routed = makePolicyRouter({
+    policy,
+    inner: adapter,
+    envOverride: process.env.JANUS_MODEL,
+    onDegrade: (e) =>
+      appendLedger(
+        dataRoot,
+        { type: "model-degraded", detail: `${e.task}: ${e.from} -> ${e.to}`, autonomyLevel: "AUTO", payload: e },
+        new Date().toISOString(),
+      ),
+  });
   const governed = makeGovernedPort({
-    inner: makeRouter({ claude: new ClaudeAdapter() }),
+    inner: routed,
     dataRoot,
     config: loadControlConfig(dataRoot).budget,
     clock: () => new Date().toISOString(),
@@ -316,7 +337,6 @@ export function buildProgram(): Command {
     .action(async (opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const realm = resolveRealm(opts.realm);
-      // Route through makeRouter so privacy-local-only caps work the same as `run`.
       let session: ChatSession;
       const llm = buildGuardedPort(dataRoot, () => session.getRealm(), "chat");
       session = new ChatSession({ dataRoot, realm, llm, onTurn: makeEpisodicOnTurn(dataRoot, realm) });
@@ -351,10 +371,13 @@ export function buildProgram(): Command {
     .action(async (opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const tiers: EvalTier[] = opts.live ? ["deterministic", "live"] : ["deterministic"];
-      const claude = new ClaudeAdapter();
+      // One guarded port for both worker and judge (killswitch/budget/realm-guarded);
+      // separation is by task class (chat/task -> sonnet, judge -> opus), asserted by
+      // assertJudgeWorkerSeparation at eval startup, not by separate adapter instances.
+      const livePort = opts.live ? buildGuardedPort(dataRoot, () => "business", "eval-live") : undefined;
       const ctx = {
-        llm: opts.live ? makeRouter({ claude }) : new FakeAdapter("(deterministic tier: model unused)"),
-        judge: opts.live ? new LlmJudge(claude) : new FakeJudge({ score: 1, pass: true, detail: "" }),
+        llm: livePort ?? new FakeAdapter("(deterministic tier: model unused)"),
+        judge: livePort ? new LlmJudge(livePort) : new FakeJudge({ score: 1, pass: true, detail: "" }),
         now: new Date().toISOString(),
       };
       const results = await runEvalSuite(buildCases(), ctx, { tiers });
@@ -785,11 +808,7 @@ export function buildProgram(): Command {
         dimension: "capability", tier: "deterministic",
         description: opts.desc, assert: { bodyContains: [opts.marker] },
       };
-      const auditorLlm = makeGovernedPort({
-        inner: makeRouter({ claude: new ClaudeAdapter() }), dataRoot,
-        config: loadControlConfig(dataRoot).budget,
-        clock: () => new Date().toISOString(), jobId: "skill-propose",
-      });
+      const auditorLlm = buildGuardedPort(dataRoot, () => realm, "skill-propose");
       const result = await withLock(dataRoot, "cli:skill-propose", now, () =>
         proposeSkill({ dataRoot, repoRoot: repoRoot(), realm, slug, description: opts.desc, body: opts.body, spec, baselinePath: defaultBaselinePath(), auditorLlm, now }),
       );
@@ -804,11 +823,7 @@ export function buildProgram(): Command {
     .action(async (proposalId: string, opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const now = new Date().toISOString();
-      const auditorLlm = makeGovernedPort({
-        inner: makeRouter({ claude: new ClaudeAdapter() }), dataRoot,
-        config: loadControlConfig(dataRoot).budget,
-        clock: () => new Date().toISOString(), jobId: "skill-apply",
-      });
+      const auditorLlm = buildGuardedPort(dataRoot, () => "business", "skill-apply");
       const result = await withLock(dataRoot, "cli:skill-apply", now, () =>
         applySkill({ dataRoot, repoRoot: repoRoot(), proposalId, baselinePath: defaultBaselinePath(), auditorLlm, now }),
       );
@@ -856,10 +871,7 @@ export function buildProgram(): Command {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const realm = resolveRealm(opts.realm);
       const now = new Date().toISOString();
-      const auditorLlm = makeGovernedPort({
-        inner: makeRouter({ claude: new ClaudeAdapter() }), dataRoot,
-        config: loadControlConfig(dataRoot).budget, clock: () => new Date().toISOString(), jobId: "integration-install",
-      });
+      const auditorLlm = buildGuardedPort(dataRoot, () => realm, "integration-install");
       const res = await withLock(dataRoot, "cli:integration", now, async () => {
         const r = await installIntegration({
           dataRoot, realm, name, registryId: known.registryId, kind: "osascript", version: "1.0.0",

@@ -4,9 +4,14 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { CompleteRequest, CompleteResult, LLMPort, TokenUsage } from "../port.js";
 
 export class ClaudeAdapter implements LLMPort {
-  constructor(private model = process.env.JANUS_MODEL || "claude-opus-4-8") {}
-
   async complete(req: CompleteRequest): Promise<CompleteResult> {
+    const model = req.model;
+    if (!model) {
+      throw new Error(
+        "ClaudeAdapter: req.model missing — all calls must pass through the policy router",
+      );
+    }
+
     const systemPrompt = req.system || undefined;
     const lastUserContent = buildPrompt(req);
 
@@ -20,7 +25,7 @@ export class ClaudeAdapter implements LLMPort {
       prompt: lastUserContent,
       options: {
         ...(systemPrompt ? { systemPrompt } : {}),
-        ...buildQueryOptions(this.model),
+        ...buildQueryOptions(model),
       },
     })) {
       if (message.type === "result") {
@@ -40,7 +45,7 @@ export class ClaudeAdapter implements LLMPort {
       );
     }
 
-    return { text: resultText, model: this.model, usage, costUSD };
+    return { text: resultText, model, usage, costUSD };
   }
 }
 

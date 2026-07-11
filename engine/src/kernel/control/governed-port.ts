@@ -60,7 +60,7 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
           type: "model-call",
           detail: `${res.model} (${tokens} tokens, ${metered})`,
           autonomyLevel: "AUTO",
-          payload: { jobId, jobCalls, model: res.model, tokens, costUSD, metered, dailyCalls: spent.calls },
+          payload: { jobId, jobCalls, model: res.model, tokens, costUSD, metered, dailyCalls: spent.calls, task: req.task ?? "(undeclared)" },
         },
         now,
       );

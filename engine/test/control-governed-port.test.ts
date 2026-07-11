@@ -24,6 +24,14 @@ describe("BC9+BC8 GovernedPort", () => {
     expect(loadDailySpend(dir, "2026-06-22").calls).toBe(1);
     const calls = readLedger(dir).filter((e) => e.type === "model-call");
     expect(calls).toHaveLength(1);
+    expect((calls[0].payload as { task?: string })?.task).toBe("(undeclared)");
+  });
+
+  it("ledgers the declared task class on the model-call payload when req.task is set", async () => {
+    const port = makeGovernedPort({ inner: new FakeAdapter("pong"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "test" });
+    await port.complete({ ...req, task: "score" });
+    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    expect((calls[0].payload as { task?: string })?.task).toBe("score");
   });
 
   it("meters real SDK usage/cost when the inner port reports them, not chars/4", async () => {
