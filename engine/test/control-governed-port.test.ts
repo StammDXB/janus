@@ -21,7 +21,7 @@ describe("BC9+BC8 GovernedPort", () => {
     const port = makeGovernedPort({ inner: new FakeAdapter("pong"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "test" });
     const r = await port.complete(req);
     expect(r.text).toBe("pong");
-    expect(loadDailySpend(dir, "2026-06-22").calls).toBe(1);
+    expect(loadDailySpend("2026-06-22").calls).toBe(1);
     const calls = readLedger().filter((e) => e.type === "model-call");
     expect(calls).toHaveLength(1);
     expect((calls[0].payload as { task?: string })?.task).toBe("(undeclared)");
@@ -45,8 +45,8 @@ describe("BC9+BC8 GovernedPort", () => {
     };
     const port = makeGovernedPort({ inner, dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "t" });
     await port.complete(req);
-    expect(loadDailySpend(dir, "2026-06-22").tokens).toBe(1500);
-    expect(loadDailySpend(dir, "2026-06-22").costUSD).toBeCloseTo(0.0123);
+    expect(loadDailySpend("2026-06-22").tokens).toBe(1500);
+    expect(loadDailySpend("2026-06-22").costUSD).toBeCloseTo(0.0123);
     const calls = readLedger().filter((e) => e.type === "model-call");
     expect(calls[0].detail).toContain("real");
   });
@@ -54,8 +54,8 @@ describe("BC9+BC8 GovernedPort", () => {
   it("falls back to estimateTokens when the inner port reports no usage", async () => {
     const port = makeGovernedPort({ inner: new FakeAdapter("pong"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "t" });
     await port.complete(req);
-    expect(loadDailySpend(dir, "2026-06-22").tokens).toBeGreaterThan(0);
-    expect(loadDailySpend(dir, "2026-06-22").costUSD).toBe(0);
+    expect(loadDailySpend("2026-06-22").tokens).toBeGreaterThan(0);
+    expect(loadDailySpend("2026-06-22").costUSD).toBe(0);
     const calls = readLedger().filter((e) => e.type === "model-call");
     expect(calls[0].detail).toContain("estimated");
   });
@@ -65,7 +65,7 @@ describe("BC9+BC8 GovernedPort", () => {
     const port = makeGovernedPort({ inner: new FakeAdapter("should-not-run"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "test" });
     await expect(port.complete(req)).rejects.toBeInstanceOf(KillswitchEngagedError);
     // No model-call recorded because the abort precedes delegation.
-    expect(loadDailySpend(dir, "2026-06-22").calls).toBe(0);
+    expect(loadDailySpend("2026-06-22").calls).toBe(0);
   });
 
   it("refuses past the per-job cap with BudgetExceededError and ledgers the cap-hit", async () => {
@@ -77,7 +77,7 @@ describe("BC9+BC8 GovernedPort", () => {
   });
 
   it("refuses when the daily call cap is already met", async () => {
-    recordSpend(dir, "2026-06-22", 0); // calls = 1
+    recordSpend("2026-06-22", 0); // calls = 1
     const config = { dailyCallCap: 1, perJobCallCap: 40, dailyTokenCap: 5_000_000 };
     const port = makeGovernedPort({ inner: new FakeAdapter("ok"), dataRoot: dir, config, clock: () => NOW, jobId: "test" });
     await expect(port.complete(req)).rejects.toBeInstanceOf(BudgetExceededError);

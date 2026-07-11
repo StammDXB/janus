@@ -60,7 +60,7 @@ async function computeCoverage(now: string): Promise<CoverageSnapshot> {
 export async function gatherPanelData(dataRoot: string, now: string, realm: Realm = "business"): Promise<PanelData> {
   const cfg = loadControlConfig(dataRoot);
   const day = dayKey(now);
-  const spend = loadDailySpend(dataRoot, day);
+  const spend = loadDailySpend(day);
 
   const coverage = await computeCoverage(now);
 

@@ -31,7 +31,7 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
 
       // 2. Budget — fail safe: refuse rather than overspend.
       const day = dayKey(now);
-      const check = checkBudget(config, loadDailySpend(dataRoot, day), jobCalls);
+      const check = checkBudget(config, loadDailySpend(day), jobCalls);
       if (!check.allowed) {
         appendLedger(
           { type: "spend-cap-hit", detail: check.reason, autonomyLevel: "AUTO", payload: { jobId, jobCalls } },
@@ -52,7 +52,7 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
         ? res.usage.inputTokens + res.usage.outputTokens
         : estimateTokens(req.system + req.messages.map((m) => m.content).join("\n"), res.text);
       const costUSD = res.costUSD ?? 0;
-      const spent = recordSpend(dataRoot, day, tokens, costUSD);
+      const spent = recordSpend(day, tokens, costUSD);
       appendLedger(
         {
           type: "model-call",

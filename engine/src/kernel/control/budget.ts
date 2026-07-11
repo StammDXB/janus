@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { budgetDir } from "./paths.js";
 
 export interface BudgetConfig {
   dailyCallCap: number;
@@ -30,12 +31,12 @@ export function dayKey(now: string): string {
   return now.slice(0, 10);
 }
 
-export function spendPath(dataRoot: string, day: string): string {
-  return join(dataRoot, "control", "budget", `${day}.json`);
+export function spendPath(day: string): string {
+  return join(budgetDir(), `${day}.json`);
 }
 
-export function loadDailySpend(dataRoot: string, day: string): DailySpend {
-  const p = spendPath(dataRoot, day);
+export function loadDailySpend(day: string): DailySpend {
+  const p = spendPath(day);
   if (!existsSync(p)) return { calls: 0, tokens: 0, costUSD: 0 };
   try {
     const parsed = JSON.parse(readFileSync(p, "utf8")) as Partial<DailySpend>;
@@ -53,11 +54,11 @@ export function loadDailySpend(dataRoot: string, day: string): DailySpend {
   }
 }
 
-export function recordSpend(dataRoot: string, day: string, tokens: number, costUSD = 0): DailySpend {
-  const cur = loadDailySpend(dataRoot, day);
+export function recordSpend(day: string, tokens: number, costUSD = 0): DailySpend {
+  const cur = loadDailySpend(day);
   const next: DailySpend = { calls: cur.calls + 1, tokens: cur.tokens + tokens, costUSD: cur.costUSD + costUSD };
-  const p = spendPath(dataRoot, day);
-  mkdirSync(dirname(p), { recursive: true });
+  const p = spendPath(day);
+  mkdirSync(budgetDir(), { recursive: true, mode: 0o700 });
   writeFileSync(p, JSON.stringify(next) + "\n");
   return next;
 }

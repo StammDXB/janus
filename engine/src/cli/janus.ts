@@ -474,7 +474,7 @@ export function buildProgram(): Command {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const cfg = loadControlConfig(dataRoot).budget;
       const day = dayKey(new Date().toISOString());
-      const spend = loadDailySpend(dataRoot, day);
+      const spend = loadDailySpend(day);
       console.log(`budget (${day}): ${spend.calls}/${cfg.dailyCallCap} calls · ${spend.tokens}/${cfg.dailyTokenCap} tokens · $${spend.costUSD.toFixed(4)} · per-job cap ${cfg.perJobCallCap}`);
     });
 
