@@ -19,7 +19,12 @@ function renderKillswitch(d: PanelData, title: string): string {
   const state = d.killswitch.paused
     ? `<span class="bad">PAUSED</span> — ${escapeHtml(d.killswitch.reason)}`
     : `<span class="ok">ACTIVE</span>`;
-  return card(title, `<p class="big">${state}</p>`);
+  // The control sits on the thing it controls — Pause/Resume live on this
+  // card, not only in the bottom operator-actions row.
+  const button = d.killswitch.paused
+    ? `<button data-action="resume" data-confirm="Resume Janus?">Resume</button>`
+    : `<button data-action="pause" data-confirm="Pause Janus? No model calls will run until you resume.">Pause</button>`;
+  return card(title, `<p class="big">${state}</p><p>${button}</p>`);
 }
 
 function renderBudget(d: PanelData, title: string): string {
@@ -123,7 +128,9 @@ export function renderCockpitNode(node: PanelNode, d: PanelData): string {
 }
 
 function buildOperatorActions(): string {
-  const actions = ["pause", "resume", "reflect", "reindex"];
+  // pause/resume now live on the Killswitch card itself (renderKillswitch) —
+  // no duplicate buttons here.
+  const actions = ["reflect", "reindex"];
   const btns = actions.map((a) => `<button data-action="${a}">${a.charAt(0).toUpperCase() + a.slice(1)}</button>`).join("");
   return `<div class="operator-actions">${btns}</div>`;
 }
@@ -206,6 +213,8 @@ function showToast(msg, ok) {
 document.getElementById("cockpit").addEventListener("click", async function(evt) {
   var btn = evt.target.closest("[data-action]");
   if (!btn) return;
+  var c = btn.getAttribute("data-confirm");
+  if (c && !window.confirm(c)) return;
   const name = btn.getAttribute("data-action");
   const id = btn.getAttribute("data-id");
   const args = name === "feedback"

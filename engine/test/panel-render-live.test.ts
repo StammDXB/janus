@@ -207,4 +207,18 @@ describe("renderLivePanel", () => {
     expect(html).toContain("Flight Deck");
     expect(html).toContain("nothing anticipated yet");
   });
+
+  it("27: killswitch card shows a Pause button with confirm when ACTIVE", () => {
+    const active: PanelData = { ...data, killswitch: { paused: false, reason: "" } };
+    const html = renderLivePanel(DEFAULT_LAYOUT, active, "abc123testtoken");
+    expect(html).toContain('data-action="pause"');
+    expect(html).toContain("data-confirm");
+  });
+
+  it("28: killswitch card shows a Resume button with confirm when PAUSED", () => {
+    const paused: PanelData = { ...data, killswitch: { paused: true, reason: "op" } };
+    const html = renderLivePanel(DEFAULT_LAYOUT, paused, "abc123testtoken");
+    expect(html).toContain('data-action="resume"');
+    expect(html).toContain("data-confirm");
+  });
 });
