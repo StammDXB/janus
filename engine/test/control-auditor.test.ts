@@ -28,6 +28,12 @@ describe("BC1 context-isolated auditor", () => {
     expect(AUDITOR_SYSTEM.toLowerCase()).toContain("default to concern");
   });
 
+  it("declares task: 'audit' on the completion request", async () => {
+    const llm = new FakeAdapter('{"verdict":"PASS","findings":[]}');
+    await runAuditor(llm, { intent: "add skill foo", diff: "+ harmless" });
+    expect(llm.lastRequest?.task).toBe("audit");
+  });
+
   it("fail-safe: never a false PASS on malformed verdicts (lowercase / absent / nested / multi-JSON)", () => {
     expect(parseAuditorVerdict('{"verdict":"pass","findings":[]}').verdict).toBe("CONCERN"); // wrong case
     expect(parseAuditorVerdict('{"findings":["x"]}').verdict).toBe("CONCERN");               // verdict field absent

@@ -171,6 +171,12 @@ describe("updateUserModel", () => {
     expect(entry!.confidence).toBe(0.5);
   });
 
+  it("declares task: 'curate' on the curation completion request", async () => {
+    const llm = new FakeAdapter("[]");
+    await updateUserModel({ llm, dataRoot, realm: "business", now: T1 });
+    expect(llm.lastRequest?.task).toBe("curate");
+  });
+
   it("test 5 — realm wall: outcome recorded under personal realm does NOT affect business model", async () => {
     // Seed a prediction in business realm
     const seeded = addEntry(

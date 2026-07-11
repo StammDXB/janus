@@ -60,6 +60,7 @@ export class LlmScorer implements Scorer {
     const result = await this.llm.complete({
       system: "You are an importance-rating assistant. Reply with a single integer 1-10 only.",
       messages: [{ role: "user", content: buildPrompt(i) }],
+      task: "score",
     });
 
     const parsed = parseSingleInteger(result.text);

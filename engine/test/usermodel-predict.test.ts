@@ -140,6 +140,13 @@ describe("predictNeeds", () => {
     expect(needs[0].need).toBe("Valid need");
   });
 
+  it("declares task: 'predict' on the completion request", async () => {
+    const dataRoot = freshRoot();
+    const llm = new FakeAdapter("[]");
+    await predictNeeds({ llm, dataRoot, realm: "business", now: NOW });
+    expect(llm.lastRequest?.task).toBe("predict");
+  });
+
   it("Test CP-1: control-plane error (killswitch/budget) from llm.complete propagates — does NOT resolve to []", async () => {
     const dataRoot = freshRoot();
     // A throwing port simulates KillswitchEngagedError / BudgetExceededError thrown by the governed port

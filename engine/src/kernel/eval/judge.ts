@@ -55,6 +55,7 @@ export class LlmJudge implements Judge {
     const res = await this.llm.complete({
       system: "You are a strict, skeptical evaluation judge. Output only JSON.",
       messages: [{ role: "user", content: buildJudgePrompt(args) }],
+      task: "judge",
     });
     return parseJudgeVerdict(res.text);
   }

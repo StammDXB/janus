@@ -84,6 +84,7 @@ export async function learnFromFeedback(args: {
   const res = await llm.complete({
     system: prompt,
     messages: [{ role: "user", content: "Propose curation ops." }],
+    task: "feedback",
   });
 
   const ops = parseObjectArray(res.text);

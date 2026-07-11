@@ -38,4 +38,12 @@ describe("scorer", () => {
       expect(await new LlmScorer(new FakeAdapter("no number")).score(inp)).toBe(3);
     });
   });
+
+  describe("task class declaration", () => {
+    it("declares task: 'score' on the completion request", async () => {
+      const fake = new FakeAdapter("8");
+      await new LlmScorer(fake).score(inp);
+      expect(fake.lastRequest?.task).toBe("score");
+    });
+  });
 });

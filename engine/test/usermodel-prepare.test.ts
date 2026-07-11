@@ -103,4 +103,11 @@ describe("prepareDeliverable", () => {
     expect(items[0].title).toBe(expectedTitle);
     expect(items[0].title.length).toBe(80);
   });
+
+  it("declares task: 'prepare' on the completion request", async () => {
+    const dataRoot = freshRoot();
+    const llm = new FakeAdapter("Full deliverable content here.");
+    await prepareDeliverable({ llm, dataRoot, realm: REALM, need: SAMPLE_NEED, now: NOW });
+    expect(llm.lastRequest?.task).toBe("prepare");
+  });
 });

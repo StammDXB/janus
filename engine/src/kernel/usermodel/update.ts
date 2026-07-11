@@ -213,6 +213,7 @@ async function applyOps(
   const res = await llm.complete({
     system: prompt,
     messages: [{ role: "user", content: "Propose curation ops." }],
+    task: "curate",
   });
 
   const proposals = parseObjectArray(res.text);

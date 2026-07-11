@@ -64,4 +64,10 @@ describe("LlmJudge", () => {
     expect(v.pass).toBe(true);
     expect(v.detail).toBe("acceptable");
   });
+
+  it("declares task: 'judge' on the completion request", async () => {
+    const llm = new FakeAdapter('{"score":0.7,"pass":true,"reason":"acceptable"}');
+    await new LlmJudge(llm).grade({ rubric: "r", prompt: "p", response: "resp" });
+    expect(llm.lastRequest?.task).toBe("judge");
+  });
 });

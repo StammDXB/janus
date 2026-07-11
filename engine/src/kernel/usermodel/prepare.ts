@@ -43,6 +43,7 @@ export async function prepareDeliverable(args: {
   const res = await llm.complete({
     system: buildPreparePrompt(need),
     messages: [{ role: "user", content: "Draft the deliverable now." }],
+    task: "prepare",
   });
 
   const body = res.text;

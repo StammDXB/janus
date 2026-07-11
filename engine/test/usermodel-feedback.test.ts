@@ -149,6 +149,24 @@ describe("learnFromFeedback", () => {
     expect(texts).toContain("prefers concise bullet points");
   });
 
+  it("declares task: 'feedback' on the nuance-learning completion request", async () => {
+    seedPrepared(dataRoot, T1);
+    const addOp = { op: "add", section: "standard", text: "prefers a warm, direct tone in board updates", confidence: 0.7 };
+    const llm = new FakeAdapter(JSON.stringify([addOp]));
+
+    await learnFromFeedback({
+      llm,
+      dataRoot,
+      realm: "business",
+      up: false,
+      why: "tone too formal, be warmer",
+      context: "user: draft board update\nassistant: here's a formal version",
+      now: T2,
+    });
+
+    expect(llm.lastRequest?.task).toBe("feedback");
+  });
+
   it("test 5 — retire op and wrong section op → filtered out", async () => {
     const retireOp = { op: "retire", section: "standard", id: "sta-abc" };
     const predictionOp = { op: "add", section: "prediction", text: "predict x", confidence: 0.5 };

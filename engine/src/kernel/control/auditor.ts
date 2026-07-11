@@ -39,6 +39,7 @@ export async function runAuditor(
   const res = await llm.complete({
     system: AUDITOR_SYSTEM,
     messages: [{ role: "user", content: `INTENT:\n${args.intent}\n\nDIFF:\n${args.diff}` }],
+    task: "audit",
   });
   return parseAuditorVerdict(res.text);
 }

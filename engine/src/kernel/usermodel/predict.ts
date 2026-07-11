@@ -133,6 +133,7 @@ export async function predictNeeds(args: {
   const res = await args.llm.complete({
     system: buildPredictPrompt(model.entries, memoryContext, max),
     messages: [{ role: "user", content: "Predict." }],
+    task: "predict",
   });
 
   // 3. Parse

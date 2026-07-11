@@ -75,6 +75,7 @@ export async function reflectMemory(args: ReflectArgs): Promise<ReflectResult> {
   const result = await llm.complete({
     system,
     messages: [{ role: "user", content: "Please consolidate the above entries." }],
+    task: "consolidate",
   });
 
   const lessons = parseLines(result.text);
