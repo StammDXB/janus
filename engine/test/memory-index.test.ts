@@ -34,4 +34,13 @@ describe("memory index", () => {
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].tags).toContain("phuket");
   });
+
+  it("shared-realm memories are searchable from any realm, but personal never leaks", () => {
+    writeMemoryFile(dataRoot, { id: "c", created: "2026-06-03T00:00:00Z", tier: "archival", mtype: "semantic", realm: "shared", importance: 7, provenance: "user", tags: [], body: "the shared wifi password location" });
+    reindexMemory(dataRoot);
+    const hits = searchIndex(dataRoot, "business", "wifi", 5);
+    expect(hits.some((h) => h.realm === "shared")).toBe(true);
+    const leak = searchIndex(dataRoot, "business", "walk", 5);
+    expect(leak.every((h) => h.realm !== "personal")).toBe(true);
+  });
 });

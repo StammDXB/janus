@@ -42,7 +42,7 @@ const INSERT_SQL =
   "INSERT INTO mem(id, realm, tier, mtype, importance, created, body, tags, path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 const SEARCH_SQL =
-  "SELECT *, bm25(mem) AS bm25 FROM mem WHERE realm = ? AND mem MATCH ? ORDER BY bm25 LIMIT ?";
+  "SELECT *, bm25(mem) AS bm25 FROM mem WHERE (realm = ? OR realm = 'shared') AND mem MATCH ? ORDER BY bm25 LIMIT ?";
 
 // ── Path helpers ───────────────────────────────────────────────────────────
 
