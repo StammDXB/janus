@@ -1,7 +1,7 @@
 import { unlinkSync, readFileSync } from "node:fs";
 import type { Realm } from "../realm.js";
 import type { LLMPort } from "../model/port.js";
-import type { Scorer } from "./scorer.js";
+import { StubScorer, clampScore, type Scorer } from "./scorer.js";
 import { listMemoryFiles, parseMemory } from "./record.js";
 import { rememberMemory } from "./remember.js";
 import { reindexMemory } from "./index-db.js";
@@ -38,7 +38,7 @@ function buildSystemPrompt(entries: string[]): string {
   return [
     "You are a memory consolidation assistant.",
     "Read the following episodic memory entries and extract durable, higher-level lessons.",
-    "Output ONE concise fact per line.",
+    "Output ONE lesson per line, formatted exactly as: <importance 1-10>|<lesson>. Example: 7|Lucas invoices consulting work in AED.",
     "If nothing is worth preserving long-term, output nothing.",
     "Do not include numbering, bullets, or commentary — just the facts.",
     "",
@@ -47,11 +47,21 @@ function buildSystemPrompt(entries: string[]): string {
   ].join("\n");
 }
 
-function parseLines(text: string): string[] {
+export interface ScoredLesson {
+  score: number | null;
+  lesson: string;
+}
+
+export function parseScoredLines(text: string): ScoredLesson[] {
   return text
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+    .filter((l) => l.length > 0)
+    .map((line) => {
+      const match = line.match(/^\s*(\d{1,2})\s*\|\s*(.+)$/);
+      if (!match) return { score: null, lesson: line };
+      return { score: clampScore(parseInt(match[1], 10)), lesson: match[2] };
+    });
 }
 
 // ── reflectMemory ──────────────────────────────────────────────────────────
@@ -78,19 +88,20 @@ export async function reflectMemory(args: ReflectArgs): Promise<ReflectResult> {
     task: "consolidate",
   });
 
-  const lessons = parseLines(result.text);
+  const scoredLessons = parseScoredLines(result.text);
   let distilled = 0;
 
-  for (const lesson of lessons) {
+  for (const sl of scoredLessons) {
+    const lessonScorer: Scorer = sl.score !== null ? new StubScorer(sl.score) : scorer;
     const outcome = await rememberMemory({
       dataRoot,
       realm,
-      body: lesson,
+      body: sl.lesson,
       mtype: "semantic",
       tier: "archival",
       provenance: "agent",
       now,
-      scorer,
+      scorer: lessonScorer,
     });
     if (outcome.written) distilled += 1;
   }
