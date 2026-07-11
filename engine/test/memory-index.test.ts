@@ -6,6 +6,10 @@ import { join } from "node:path";
 import { initData } from "../src/cli/init.js";
 import { writeMemoryFile } from "../src/kernel/memory/record.js";
 import { reindexMemory, searchIndex } from "../src/kernel/memory/index-db.js";
+import { rememberMemory } from "../src/kernel/memory/remember.js";
+import { StubScorer } from "../src/kernel/memory/scorer.js";
+
+const NOW = "2026-07-11T10:00:00Z";
 
 describe("memory index", () => {
   let dataRoot: string;
@@ -20,5 +24,14 @@ describe("memory index", () => {
     reindexMemory(dataRoot);
     expect(searchIndex(dataRoot, "business", "charts", 10).map(h => h.id)).toEqual(["a"]);
     expect(searchIndex(dataRoot, "business", "walk", 10)).toHaveLength(0);
+  });
+
+  it("finds a record by tag when the tag word is absent from the body", async () => {
+    await rememberMemory({ dataRoot, realm: "business", body: "Villa shortlist for the relocation project",
+      mtype: "semantic", provenance: "user", now: NOW, scorer: new StubScorer(6), tags: ["phuket", "thailand"] });
+    reindexMemory(dataRoot);
+    const hits = searchIndex(dataRoot, "business", "phuket", 5);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].tags).toContain("phuket");
   });
 });

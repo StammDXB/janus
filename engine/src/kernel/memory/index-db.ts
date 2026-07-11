@@ -15,6 +15,7 @@ export interface SearchHit {
   created: string;
   body: string;
   path: string;
+  tags: string[];
   bm25: number;
 }
 
@@ -32,12 +33,13 @@ const CREATE_TABLE_SQL = `
     importance UNINDEXED,
     created UNINDEXED,
     body,
+    tags,
     path UNINDEXED
   )
 `.trim();
 
 const INSERT_SQL =
-  "INSERT INTO mem(id, realm, tier, mtype, importance, created, body, path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+  "INSERT INTO mem(id, realm, tier, mtype, importance, created, body, tags, path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 const SEARCH_SQL =
   "SELECT *, bm25(mem) AS bm25 FROM mem WHERE realm = ? AND mem MATCH ? ORDER BY bm25 LIMIT ?";
@@ -89,7 +91,7 @@ export function reindexMemory(dataRoot: string): { indexed: number } {
             );
             continue;
           }
-          insert.run(rec.id, rec.realm, rec.tier, rec.mtype, String(rec.importance), rec.created, rec.body, filePath);
+          insert.run(rec.id, rec.realm, rec.tier, rec.mtype, String(rec.importance), rec.created, rec.body, JSON.stringify(rec.tags), filePath);
           indexed++;
         }
       }
@@ -128,6 +130,7 @@ export function searchIndex(
       created: row["created"] as string,
       body: row["body"] as string,
       path: row["path"] as string,
+      tags: JSON.parse(row["tags"] as string) as string[],
       bm25: row["bm25"] as number,
     }));
   } finally {
