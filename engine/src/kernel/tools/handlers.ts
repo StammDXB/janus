@@ -3,6 +3,8 @@
 
 import type { Tool, ToolCtx, ToolResult } from "./types.js";
 import { retrieveMemory } from "../memory/retrieve.js";
+import { rememberMemory } from "../memory/remember.js";
+import type { MemoryType } from "../memory/record.js";
 import { listSkills, readSkill } from "../skills/skill.js";
 import {
   RealAppleRunner,
@@ -379,6 +381,63 @@ const memoryReflectTool: Tool = {
 };
 
 // ---------------------------------------------------------------------------
+// 14. memory.remember — store a judged fact (needs a model to score importance)
+// ---------------------------------------------------------------------------
+
+const REMEMBER_MAX_BODY = 2000;
+const MTYPES: MemoryType[] = ["episodic", "semantic", "procedural"];
+
+const memoryRememberTool: Tool = {
+  name: "memory.remember",
+  description: "Store a fact for durable recall. Model-initiated writes always go through the importance gate.",
+  autonomy: "local-mutation",
+  validate(args) {
+    const bodyR = requireString(args, "body");
+    if (!bodyR.ok) return bodyR;
+    if (bodyR.value.length > REMEMBER_MAX_BODY) {
+      return { ok: false, error: `args.body must be <= ${REMEMBER_MAX_BODY} characters` };
+    }
+    const raw = args as Record<string, unknown>;
+    const mtype = raw.mtype;
+    if (mtype !== undefined && !MTYPES.includes(mtype as MemoryType)) {
+      return { ok: false, error: `args.mtype must be one of ${MTYPES.join("|")}` };
+    }
+    const tags = raw.tags;
+    if (tags !== undefined && (!Array.isArray(tags) || !tags.every((t) => typeof t === "string"))) {
+      return { ok: false, error: "args.tags must be an array of strings" };
+    }
+    return {
+      ok: true,
+      args: {
+        body: bodyR.value,
+        mtype: (mtype as MemoryType | undefined) ?? "semantic",
+        tags: (tags as string[] | undefined) ?? [],
+      },
+    };
+  },
+  async handler(args, ctx: ToolCtx): Promise<ToolResult> {
+    if (!ctx.llm) {
+      return { ok: false, error: "memory.remember needs a model, and none is available in this context" };
+    }
+    try {
+      const result = await rememberMemory({
+        dataRoot: ctx.dataRoot,
+        realm: ctx.realm,
+        body: args.body,
+        mtype: args.mtype,
+        provenance: "agent",
+        tags: args.tags,
+        now: ctx.now,
+        scorer: new LlmScorer(ctx.llm),
+      });
+      return { ok: true, data: result };
+    } catch (e) {
+      return wrapError("memory.remember", e);
+    }
+  },
+};
+
+// ---------------------------------------------------------------------------
 // 13. skill.author — author yourself a new ephemeral skill (self-build)
 // ---------------------------------------------------------------------------
 
@@ -428,5 +487,6 @@ export const V1_TOOLS: Tool[] = [
   memoryReindexTool,
   memoryReflectTool,
   skillAuthorTool,
+  memoryRememberTool,
   ...CORPUS_TOOLS,
 ];

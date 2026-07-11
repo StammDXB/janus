@@ -29,6 +29,7 @@ import { formatReadinessReport } from "../kernel/anticipation/format.js";
 import { makeGovernedPort } from "../kernel/control/governed-port.js";
 import { makeRealmModelGuard } from "../kernel/model/realm-guard.js";
 import { StubScorer } from "../kernel/memory/scorer.js";
+import { makeEpisodicOnTurn } from "../kernel/memory/episode.js";
 import type { Realm } from "../kernel/realm.js";
 import { withLock } from "../kernel/control/lock.js";
 import { engagePause, releasePause, isPaused } from "../kernel/control/killswitch.js";
@@ -318,7 +319,7 @@ export function buildProgram(): Command {
       // Route through makeRouter so privacy-local-only caps work the same as `run`.
       let session: ChatSession;
       const llm = buildGuardedPort(dataRoot, () => session.getRealm(), "chat");
-      session = new ChatSession({ dataRoot, realm, llm });
+      session = new ChatSession({ dataRoot, realm, llm, onTurn: makeEpisodicOnTurn(dataRoot, realm) });
 
       const t = defaultTheme();
       console.log(t.banner());

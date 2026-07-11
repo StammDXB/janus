@@ -5,6 +5,7 @@
 import type { Realm } from "../realm.js";
 import type { LLMPort, Message } from "../model/port.js";
 import { ChatSession } from "../chat.js";
+import { makeEpisodicOnTurn } from "../memory/episode.js";
 import {
   appendTurn,
   createThread,
@@ -41,11 +42,13 @@ function toMessages(msgs: ThreadMessage[]): Message[] {
  * a daemon restart, not just a browser refresh.
  */
 export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): PanelChatApi {
+  const onTurn = makeEpisodicOnTurn(dataRoot, realm);
   let activeId = activeThreadId(dataRoot, realm);
   let session = new ChatSession({
     dataRoot,
     realm,
     llm,
+    onTurn,
     initialHistory: activeId ? toMessages(readThread(dataRoot, realm, activeId).slice(-HYDRATE_LIMIT)) : undefined,
   });
 
@@ -67,7 +70,7 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): Pan
 
     newThread(now: string) {
       activeId = createThread(dataRoot, realm, now);
-      session = new ChatSession({ dataRoot, realm, llm });
+      session = new ChatSession({ dataRoot, realm, llm, onTurn });
       return { threadId: activeId };
     },
 
@@ -75,7 +78,7 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): Pan
       const full = readThread(dataRoot, realm, id); // throws on an invalid id (chokepoint)
       setActiveThread(dataRoot, realm, id);
       activeId = id;
-      session = new ChatSession({ dataRoot, realm, llm, initialHistory: toMessages(full.slice(-HYDRATE_LIMIT)) });
+      session = new ChatSession({ dataRoot, realm, llm, onTurn, initialHistory: toMessages(full.slice(-HYDRATE_LIMIT)) });
       return { threadId: id, messages: full };
     },
 
