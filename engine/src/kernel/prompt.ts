@@ -8,6 +8,8 @@ import { readGoals, type GoalDomain } from "./goals/goals.js";
 import { readUserModel, type UserModel, type UserModelSection, type UserModelEntry } from "./usermodel/model.js";
 import { V1_TOOLS } from "./tools/handlers.js";
 import { renderToolCatalog } from "./tools/registry.js";
+import { readVaults, vaultsForRealm } from "./corpus/vaults.js";
+import { searchCorpus } from "./corpus/index-db.js";
 
 // ── renderUserModel ────────────────────────────────────────────────────────
 //
@@ -60,6 +62,45 @@ function renderUserModelBlock(dataRoot: string, realm: Realm): string {
 
   if (sectionBodies.length === 0) return "";
   return sectionBodies.join("\n");
+}
+
+// ── renderCorpusBlock ──────────────────────────────────────────────────────
+//
+// Grounds the turn in the operator's real files: names the mounted vaults (so
+// Janus knows corpus.search / corpus.read are worth reaching for) and injects
+// the top hits for this query. Best-effort — a stale or missing index must
+// never kill the prompt build (same pattern as renderUserModelBlock).
+
+const CORPUS_HITS = 3;
+const SNIPPET_MAX = 240;
+
+function renderCorpusBlock(dataRoot: string, realm: Realm, queryText: string): string {
+  try {
+    const mounted = vaultsForRealm(readVaults(dataRoot), realm);
+    if (mounted.length === 0) return "";
+
+    const names = mounted.map((v) => `vault "${v.name}" (${v.realm})`).join(", ");
+    const awareness =
+      `You have read-only access to the operator's mounted ${names}. ` +
+      "Use corpus.search to find passages and corpus.read (vault + path) to read full context " +
+      "before answering questions about their work. Never guess at file content you have not read.";
+
+    const hits = queryText.trim() === "" ? [] : searchCorpus(dataRoot, realm, queryText, CORPUS_HITS);
+    if (hits.length === 0) return awareness;
+
+    const lines = hits.map((h) => {
+      const heading = h.heading ? ` [${h.heading}]` : "";
+      const snippet = h.snippet.replace(/\s+/g, " ").trim().slice(0, SNIPPET_MAX);
+      return `- ${h.vault}/${h.relPath}:${h.startLine}${heading} — ${snippet}`;
+    });
+    return [
+      "## Possibly relevant files (from the operator's mounted vaults — read-only)",
+      ...lines,
+      awareness,
+    ].join("\n");
+  } catch {
+    return ""; // best-effort: never let a stale index break the prompt
+  }
 }
 
 // ── renderOperationalSurface ───────────────────────────────────────────────
@@ -166,6 +207,9 @@ export function buildSystemPrompt(
   if (memorySection.length > 0) {
     parts.push("## Relevant memory", memorySection.join("\n"));
   }
+
+  const corpusBody = renderCorpusBlock(dataRoot, realm, queryText);
+  if (corpusBody) parts.push(corpusBody);
 
   parts.push(renderOperationalSurface(realm));
 
