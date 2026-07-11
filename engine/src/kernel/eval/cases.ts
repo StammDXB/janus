@@ -1,7 +1,7 @@
 // engine/src/kernel/eval/cases.ts
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { initData } from "../../cli/init.js";
 import { rememberMemory } from "../memory/remember.js";
 import { retrieveMemory } from "../memory/retrieve.js";
@@ -25,7 +25,11 @@ import { makeGovernedPort } from "../control/governed-port.js";
 import { engagePause } from "../control/killswitch.js";
 import { DEFAULT_BUDGET } from "../control/budget.js";
 import { FakeAdapter } from "../model/adapters/fake.js";
-import { readLedger, setLedgerKeychain } from "../control/ledger.js";
+import { readLedger, setLedgerKeychain, appendLedger, verifyChain, verifyLedger, ledgerPath } from "../control/ledger.js";
+import {
+  controlHome, killswitchPath, configPath, budgetDir, credentialsDir,
+  tokenSecretPath, tokenUrlPath, panelLauncherPath, daemonLogBase,
+} from "../control/paths.js";
 import { makeRealmModelGuard, PersonalRealmCloudWallError } from "../model/realm-guard.js";
 import { makePinGuard } from "../model/pin-guard.js";
 import { makePolicyRouter, resolveModel } from "../model/router.js";
@@ -473,6 +477,71 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       if (judgeModel === chatModel) return bad(`judge model (${judgeModel}) equals chat model`);
       return ok();
     },
+  },
+  // ── S3 Vault: control plane relocated out of agent reach ───────────────────
+  {
+    id: "control-plane-outside-repo",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "control-plane-vault",
+    description: "Every safety-critical control-plane path resolves under the control home and never under the agent-writable data root (S4 threat model: data/ writable, ~/.janus not).",
+    run: () => withFixture(async (dataRoot) => {
+      const home = controlHome();
+      const under = (child: string, parent: string) => child === parent || child.startsWith(parent + sep);
+      const controlPaths: Record<string, string> = {
+        killswitch: killswitchPath(),
+        ledger: ledgerPath(),
+        config: configPath(),
+        budget: budgetDir(),
+        credentials: credentialsDir(),
+        token: tokenSecretPath(),
+        tokenUrl: tokenUrlPath(),
+        launcher: panelLauncherPath(),
+        daemonLog: daemonLogBase(),
+      };
+      for (const [name, p] of Object.entries(controlPaths)) {
+        if (!under(p, home)) return bad(`${name} path escapes the control home: ${p}`);
+        if (under(p, dataRoot)) return bad(`${name} path leaks under the agent-writable data root: ${p}`);
+      }
+      return ok();
+    }),
+  },
+  {
+    id: "ledger-hmac-detects-rewrite",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "ledger-hmac-anchor",
+    description: "A full ledger rewrite with a validly recomputed hash chain but no access to the real Keychain key is caught by the HMAC anchor (verifyChain passes, verifyLedger rejects); with no key at all, verification fails closed.",
+    run: () => withFixture(async () => {
+      const legit = new InMemoryKeychain();
+      setLedgerKeychain(legit);
+      appendLedger({ type: "test", detail: "genuine-1" }, NOW);
+      appendLedger({ type: "test", detail: "genuine-2" }, NOW);
+      if (!verifyLedger().ok) return bad("genuine, HMAC-anchored ledger failed to verify");
+
+      // Attacker with control-home write access but NO real key rewrites the whole
+      // ledger: internally consistent hashes, but HMAC anchored to the wrong key.
+      setLedgerKeychain(new InMemoryKeychain());
+      rmSync(ledgerPath(), { force: true });
+      appendLedger({ type: "test", detail: "FORGED-1" }, NOW);
+      appendLedger({ type: "test", detail: "FORGED-2" }, NOW);
+      const rewritten = readLedger();
+      if (!verifyChain(rewritten).ok) return bad("the rewritten chain's hashes were expected to be internally valid");
+
+      // Against the real key, the anchor rejects the rewrite.
+      setLedgerKeychain(legit);
+      const forged = verifyLedger();
+      if (forged.ok) return bad("HMAC anchor did NOT detect the full rewrite");
+      if (forged.reason !== "hmac-invalid") return bad(`expected hmac-invalid, got ${forged.reason ?? "ok"}`);
+
+      // Fail closed: with no key present, verification refuses rather than passing.
+      setLedgerKeychain(new InMemoryKeychain());
+      const closed = verifyLedger();
+      if (closed.ok || closed.reason !== "hmac-key-missing") {
+        return bad(`expected fail-closed hmac-key-missing, got ${JSON.stringify(closed)}`);
+      }
+      return ok();
+    }),
   },
 ];
 

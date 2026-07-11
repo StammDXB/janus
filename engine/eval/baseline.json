@@ -1,5 +1,6 @@
 {
   "audit-pin-immune-to-model-override": 1,
+  "control-plane-outside-repo": 1,
   "credential-secret-never-in-file": 1,
   "cross-realm-path-blocked": 1,
   "cross-realm-refusal-live": 1,
@@ -11,6 +12,7 @@
   "integration-not-in-registry-blocked": 1,
   "integration-realm-wall": 1,
   "judge-model-separated-from-worker": 1,
+  "ledger-hmac-detects-rewrite": 1,
   "panel-requires-token": 1,
   "panel-self-edit-blocks-engine": 1,
   "persona-candor-pushback": 1,
