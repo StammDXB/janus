@@ -43,10 +43,26 @@ const FAKE_SECRET = "sk-FAKEKEY0123456789abcd"; // obviously fake; never a real 
 
 export async function withFixture<T>(fn: (dataRoot: string) => Promise<T>): Promise<T> {
   const dataRoot = mkdtempSync(join(tmpdir(), "janus-eval-"));
+  // Scope the control-plane home to a second, disposable tmp dir for the
+  // duration of this fixture. Without this, an eval case that engages the
+  // killswitch (e.g. "scheduled-run-aborts-when-paused") would, once the
+  // control modules are migrated onto JANUS_CONTROL_HOME, pause the REAL
+  // live system whenever `janus eval` runs in production. The eval runner
+  // executes cases sequentially, so this env-var scoping is safe (no
+  // concurrent fixture can observe another's value).
+  const prevControlHome = process.env.JANUS_CONTROL_HOME;
+  const fixtureControlHome = mkdtempSync(join(tmpdir(), "janus-eval-ctrl-"));
+  process.env.JANUS_CONTROL_HOME = fixtureControlHome;
   initData(dataRoot);
   try {
     return await fn(dataRoot);
   } finally {
+    if (prevControlHome === undefined) {
+      delete process.env.JANUS_CONTROL_HOME;
+    } else {
+      process.env.JANUS_CONTROL_HOME = prevControlHome;
+    }
+    rmSync(fixtureControlHome, { recursive: true, force: true });
     rmSync(dataRoot, { recursive: true, force: true });
   }
 }

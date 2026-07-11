@@ -39,6 +39,7 @@ const nodeSqlitePlugin: Plugin = {
 export default defineConfig({
   plugins: [nodeSqlitePlugin],
   test: {
+    setupFiles: ["./test/setup.ts"],
     coverage: {
       // Preserve vitest defaults, then additionally exclude pure-type/interface-only
       // files that emit no JS and would falsely report 0% coverage.
