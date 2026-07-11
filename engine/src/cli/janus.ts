@@ -70,6 +70,7 @@ import { startPanelServer } from "../kernel/panel/server.js";
 import { makePanelChat } from "../kernel/panel/chat-binding.js";
 import { runPanelAction } from "../kernel/panel/actions.js";
 import { formatCliError } from "./format-cli-error.js";
+import { registerCorpusCommands } from "./corpus-commands.js";
 import { V1_TOOLS } from "../kernel/tools/handlers.js";
 import { addGoal, readGoals } from "../kernel/goals/goals.js";
 import type { GoalDomain } from "../kernel/goals/goals.js";
@@ -1194,6 +1195,9 @@ export function buildProgram(): Command {
         }
       }
     });
+
+  // ── corpus command groups (vault add/list, ingest, corpus search) ──────────
+  registerCorpusCommands(program);
 
   // ── user-model command group ───────────────────────────────────────────────
   const userModel = program.command("user-model").description("manage the user model");
