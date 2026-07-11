@@ -21,6 +21,7 @@ import { reflectMemory } from "../memory/reflect.js";
 import { reindexMemory } from "../memory/index-db.js";
 import { LlmScorer } from "../memory/scorer.js";
 import { authorEphemeralSkill } from "../skills/author.js";
+import { CORPUS_TOOLS } from "./corpus-tools.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -427,4 +428,5 @@ export const V1_TOOLS: Tool[] = [
   memoryReindexTool,
   memoryReflectTool,
   skillAuthorTool,
+  ...CORPUS_TOOLS,
 ];
