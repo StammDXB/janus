@@ -19,6 +19,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { repoRoot } from "../../../config/paths.js";
 import { validateWorkDir } from "../../control/agent-guard.js";
+import { PersonalRealmCloudWallError } from "../../model/realm-guard.js";
 import { loadModelPolicy } from "../../model/policy.js";
 import { resolveModel } from "../../model/router.js";
 import type { AgentEvent, AgentPort, AgentTurnArgs, AgentTurnHandle, AgentTurnResult } from "../port.js";
@@ -141,6 +142,13 @@ export class RunnerAgentPort implements AgentPort {
   constructor(private readonly args: RunnerAgentPortArgs) {}
 
   async startTurn(turnArgs: AgentTurnArgs): Promise<AgentTurnHandle> {
+    // Realm wall, fail-closed at the port itself (MIN-3 defense-in-depth):
+    // agent sessions transit cloud, so the personal realm is refused here even
+    // if this port is ever constructed without makeGovernedAgentPort's wall.
+    if (turnArgs.realm === "personal") {
+      throw new PersonalRealmCloudWallError();
+    }
+
     validateWorkDir(turnArgs.cwd);
 
     const policy = loadModelPolicy(this.args.dataRoot);

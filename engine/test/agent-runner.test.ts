@@ -224,4 +224,25 @@ describe("agent/adapters/runner-agent-port.ts — AgentPort backed by the detach
       }),
     ).rejects.toThrow(WorkDirRejectedError);
   });
+
+  it("startTurn fails closed on the personal realm at the port itself (MIN-3 defense-in-depth), before any spawn or workdir check", async () => {
+    const { RunnerAgentPort } = await import("../src/kernel/agent/adapters/runner-agent-port.js");
+    const { PersonalRealmCloudWallError } = await import("../src/kernel/model/realm-guard.js");
+    const keychainFile = join(workDir, "keychain.json");
+    const port = new RunnerAgentPort({
+      dataRoot,
+      jobId: "job-test-personal-realm",
+      engineModule: SCRIPTED_ENGINE,
+      keychain: { file: keychainFile },
+    });
+
+    await expect(
+      port.startTurn({
+        prompt: "hello",
+        task: "task",
+        realm: "personal",
+        cwd: workDir,
+      }),
+    ).rejects.toThrow(PersonalRealmCloudWallError);
+  });
 });
