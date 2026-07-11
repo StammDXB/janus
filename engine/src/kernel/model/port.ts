@@ -21,6 +21,8 @@ export interface CompleteRequest {
   system: string;
   messages: Message[];
   caps?: Capabilities;
+  task?: TaskClass;
+  model?: string;
 }
 
 export interface TokenUsage {
