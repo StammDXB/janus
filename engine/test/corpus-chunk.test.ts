@@ -35,4 +35,35 @@ describe("chunkMarkdown", () => {
     const t = "---\ntags: [x]\n---\n# A\nb\n## C\nd";
     expect(chunkMarkdown(t, META)).toEqual(chunkMarkdown(t, META));
   });
+
+  it("does not leak the closing frontmatter fence as a spurious empty-heading chunk", () => {
+    const text = "---\ntags: [x]\n---\n# A\nb\n## C\nd";
+    const chunks = chunkMarkdown(text, META);
+    expect(chunks.some((c) => c.heading === "" && c.text.trim() === "---")).toBe(false);
+    expect(chunks[0].heading).toBe("A");
+    expect(chunks[0].startLine).toBe(4);
+  });
+
+  it("hard-splits an oversize single-paragraph block with no blank-line boundary", () => {
+    const text = "# T\n" + "p".repeat(5000);
+    const chunks = chunkMarkdown(text, META);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) expect(c.text.length).toBeLessThanOrEqual(MAX_CHUNK_CHARS);
+    const totalPs = chunks.reduce((n, c) => n + (c.text.match(/p/g)?.length ?? 0), 0);
+    expect(totalPs).toBe(5000);
+  });
+
+  it("splits an oversize single-newline list under MAX_CHUNK_CHARS", () => {
+    const items = Array.from({ length: 80 }, (_, i) => `- item ${i} with some extra padding text here`).join("\n");
+    const text = "# T\n" + items;
+    const chunks = chunkMarkdown(text, META);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) expect(c.text.length).toBeLessThanOrEqual(MAX_CHUNK_CHARS);
+  });
+
+  it("prefers frontmatter title over a leading H2 when there is no H1", () => {
+    const text = "---\ntitle: Real Title\n---\n## Foo\nbar";
+    const chunks = chunkMarkdown(text, META);
+    expect(chunks[0].title).toBe("Real Title");
+  });
 });

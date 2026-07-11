@@ -67,13 +67,15 @@ interface Section {
   heading: string;
   startLine: number;
   lines: string[];
+  /** Level of the heading that opened this section (1-3), or 0 for pre-heading content. */
+  level: number;
 }
 
 export function chunkMarkdown(text: string, meta: CorpusChunkMeta): CorpusChunk[] {
   const allLines = text.split(/\r?\n/);
   const fmMatch = text.match(FRONTMATTER_RE);
   const fm = extractFrontmatter(text);
-  const bodyStartLine = fmMatch ? fmMatch[0].split(/\r?\n/).length - 1 : 1;
+  const bodyStartLine = fmMatch ? fmMatch[0].split(/\r?\n/).length : 1;
   const bodyLines = allLines.slice(bodyStartLine - 1);
 
   const sections = splitIntoSections(bodyLines, bodyStartLine);
@@ -100,7 +102,7 @@ export function chunkMarkdown(text: string, meta: CorpusChunkMeta): CorpusChunk[
 function splitIntoSections(bodyLines: string[], bodyStartLine: number): Section[] {
   const stack: { level: number; heading: string }[] = [];
   const sections: Section[] = [];
-  let current: Section = { heading: "", startLine: bodyStartLine, lines: [] };
+  let current: Section = { heading: "", startLine: bodyStartLine, lines: [], level: 0 };
   let hasHeadingYet = false;
 
   for (let i = 0; i < bodyLines.length; i++) {
@@ -116,6 +118,7 @@ function splitIntoSections(bodyLines: string[], bodyStartLine: number): Section[
         heading: stack.map((s) => s.heading).join(" > "),
         startLine: bodyStartLine + i,
         lines: [line],
+        level,
       };
       hasHeadingYet = true;
     } else {
@@ -127,19 +130,23 @@ function splitIntoSections(bodyLines: string[], bodyStartLine: number): Section[
 }
 
 function deriveTitle(sections: Section[], fm: Frontmatter, relPath: string): string {
-  const h1 = sections.find((s) => s.heading !== "" && !s.heading.includes(">"));
+  const h1 = sections.find((s) => s.level === 1);
   if (h1) return h1.heading;
   if (fm.title) return fm.title;
   const base = relPath.split("/").pop() ?? relPath;
   return base.endsWith(".md") ? base.slice(0, -3) : base;
 }
 
-/** Splits an oversize section's text into <= MAX_CHUNK_CHARS pieces on paragraph boundaries. */
-function splitSection(text: string): { text: string; lineOffset: number }[] {
+type Piece = { text: string; lineOffset: number };
+
+/** Splits an oversize section's text into <= MAX_CHUNK_CHARS pieces on paragraph boundaries.
+ *  Paragraphs (or single lines) that alone exceed MAX_CHUNK_CHARS are recursively
+ *  hard-split so every emitted piece still respects the invariant. */
+function splitSection(text: string): Piece[] {
   if (text.length <= MAX_CHUNK_CHARS) return [{ text, lineOffset: 0 }];
 
   const paragraphs = text.split(/\n\n+/);
-  const pieces: { text: string; lineOffset: number }[] = [];
+  const pieces: Piece[] = [];
   let buf: string[] = [];
   let bufLen = 0;
   let lineCursor = 0;
@@ -153,6 +160,16 @@ function splitSection(text: string): { text: string; lineOffset: number }[] {
   };
 
   for (const para of paragraphs) {
+    const paraLines = para.split("\n").length + 1;
+    if (para.length > MAX_CHUNK_CHARS) {
+      flush();
+      for (const sub of splitOversizeBlock(para, "\n")) {
+        pieces.push({ text: sub.text, lineOffset: lineCursor + sub.lineOffset });
+      }
+      lineCursor += paraLines;
+      pieceStartLine = lineCursor;
+      continue;
+    }
     const addLen = para.length + (buf.length > 0 ? 2 : 0);
     if (bufLen + addLen > MAX_CHUNK_CHARS && buf.length > 0) {
       flush();
@@ -160,8 +177,48 @@ function splitSection(text: string): { text: string; lineOffset: number }[] {
     }
     buf.push(para);
     bufLen += addLen;
-    lineCursor += para.split("\n").length + 1;
+    lineCursor += paraLines;
   }
   flush();
   return pieces.length > 0 ? pieces : [{ text, lineOffset: 0 }];
+}
+
+/** Greedily packs a too-large block's `sep`-delimited units into <= MAX_CHUNK_CHARS pieces.
+ *  A single unit that is still too large is hard-split on raw character boundaries. */
+function splitOversizeBlock(block: string, sep: string): Piece[] {
+  const units = block.split(sep);
+  const pieces: Piece[] = [];
+  let buf: string[] = [];
+  let bufLen = 0;
+  let lineCursor = 0;
+  let pieceStartLine = 0;
+
+  const flush = () => {
+    if (buf.length === 0) return;
+    pieces.push({ text: buf.join(sep), lineOffset: pieceStartLine });
+    buf = [];
+    bufLen = 0;
+  };
+
+  for (const unit of units) {
+    if (unit.length > MAX_CHUNK_CHARS) {
+      flush();
+      for (let i = 0; i < unit.length; i += MAX_CHUNK_CHARS) {
+        pieces.push({ text: unit.slice(i, i + MAX_CHUNK_CHARS), lineOffset: lineCursor });
+      }
+      lineCursor += 1;
+      pieceStartLine = lineCursor;
+      continue;
+    }
+    const addLen = unit.length + (buf.length > 0 ? sep.length : 0);
+    if (bufLen + addLen > MAX_CHUNK_CHARS && buf.length > 0) {
+      flush();
+      pieceStartLine = lineCursor;
+    }
+    buf.push(unit);
+    bufLen += addLen;
+    lineCursor += 1;
+  }
+  flush();
+  return pieces.length > 0 ? pieces : [{ text: block, lineOffset: 0 }];
 }
