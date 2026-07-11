@@ -28,7 +28,7 @@ class ThrowAdapter implements LLMPort {
 }
 
 function seedPrepared(dataRoot: string, now: string): void {
-  appendLedger(dataRoot, {
+  appendLedger({
     type: ANTICIPATION_PREPARED,
     detail: "business: prepared out-1 for pred-abc123",
     autonomyLevel: "AUTO",
@@ -63,7 +63,7 @@ describe("learnFromFeedback", () => {
 
     // Outcome recorded
     expect(result.outcomeRecorded).toBe(true);
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const outcomeEntry = ledger.find((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomeEntry).toBeDefined();
     expect(outcomeEntry!.payload?.verdict).toBe("edited");
@@ -91,7 +91,7 @@ describe("learnFromFeedback", () => {
 
     // Outcome recorded with verdict "accepted"
     expect(result.outcomeRecorded).toBe(true);
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const outcomeEntry = ledger.find((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomeEntry).toBeDefined();
     expect(outcomeEntry!.payload?.verdict).toBe("accepted");

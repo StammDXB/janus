@@ -26,14 +26,14 @@ export function engagePause(dataRoot: string, reason: string, now: string): void
   const p = pausePath(dataRoot);
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, `${now} ${reason}\n`);
-  appendLedger(dataRoot, { type: "pause", detail: reason, autonomyLevel: "OPERATOR" }, now);
+  appendLedger({ type: "pause", detail: reason, autonomyLevel: "OPERATOR" }, now);
 }
 
 export function releasePause(dataRoot: string, now: string): void {
   const p = pausePath(dataRoot);
   if (!existsSync(p)) return; // already clear — no-op, no ledger noise
   rmSync(p);
-  appendLedger(dataRoot, { type: "resume", detail: "killswitch released", autonomyLevel: "OPERATOR" }, now);
+  appendLedger({ type: "resume", detail: "killswitch released", autonomyLevel: "OPERATOR" }, now);
 }
 
 // Hard-abort guard — called before every model call by the GovernedPort.

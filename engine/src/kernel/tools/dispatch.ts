@@ -53,7 +53,6 @@ export async function dispatchTool(
 
   // Step 5 — ledger the dispatch (read / local-mutation paths only)
   appendLedger(
-    ctx.dataRoot,
     {
       type: "tool-call",
       detail: tool.name,

@@ -198,7 +198,6 @@ export function buildGuardedPort(
     envOverride: process.env.JANUS_MODEL,
     onDegrade: (e) =>
       appendLedger(
-        dataRoot,
         { type: "model-degraded", detail: `${e.task}: ${e.from} -> ${e.to}`, autonomyLevel: "AUTO", payload: e },
         new Date().toISOString(),
       ),
@@ -423,7 +422,7 @@ export function buildProgram(): Command {
         reason: opts.reason,
         now,
       });
-      appendLedger(dataRoot, {
+      appendLedger({
         type: "baseline-rebase",
         detail: `${id}: ${previous} -> ${next}`,
         autonomyLevel: "OPERATOR",
@@ -457,11 +456,11 @@ export function buildProgram(): Command {
     .action((opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       if (opts.verify) {
-        const v = verifyLedger(dataRoot);
+        const v = verifyLedger();
         console.log(v.ok ? "ledger: OK (chain intact)" : `ledger: BROKEN at seq ${v.brokenAt}`);
         return;
       }
-      const entries = readLedger(dataRoot);
+      const entries = readLedger();
       const n = Number(opts.tail) || 10;
       for (const e of entries.slice(-n)) {
         console.log(`#${e.seq} ${e.ts} [${e.type}] ${e.detail}`);
@@ -532,7 +531,7 @@ export function buildProgram(): Command {
             return;
           }
           forgetMemory(dataRoot, realm, id);
-          appendLedger(dataRoot, { type: "memory-forgotten", detail: id, autonomyLevel: "OPERATOR" }, now);
+          appendLedger({ type: "memory-forgotten", detail: id, autonomyLevel: "OPERATOR" }, now);
           console.log(`forgotten: ${id}`);
         });
       } catch (err) {
@@ -561,7 +560,7 @@ export function buildProgram(): Command {
         : new LlmScorer(buildGuardedPort(dataRoot, () => realm, "supersede"));
       const res = await withLock(dataRoot, "cli:supersede", now, () => {
         return supersedeMemory({ dataRoot, realm, id, newBody: textParts.join(" "), now, scorer }).then((r) => {
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "memory-superseded", detail: id, autonomyLevel: "OPERATOR",
             payload: { oldId: r.oldId, newId: r.newId },
           }, now);
@@ -588,7 +587,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       const item = await withLock(dataRoot, "cli:outbox", now, () => {
         const drafted = draftToOutbox(dataRoot, realm, { kind: opts.kind, title: opts.title, body: bodyParts.join(" ") }, now);
-        appendLedger(dataRoot, { type: "outbox-drafted", detail: drafted.title, autonomyLevel: "AUTO" }, now);
+        appendLedger({ type: "outbox-drafted", detail: drafted.title, autonomyLevel: "AUTO" }, now);
         return Promise.resolve(drafted);
       });
       console.log(`drafted: ${item.id}`);
@@ -630,7 +629,7 @@ export function buildProgram(): Command {
       let pid: string | null = null;
       await withLock(dataRoot, "cli:outbox", now, async () => {
         approveOutboxItem(dataRoot, realm, id);
-        appendLedger(dataRoot, { type: "outbox-approved", detail: id, autonomyLevel: "OPERATOR" }, now);
+        appendLedger({ type: "outbox-approved", detail: id, autonomyLevel: "OPERATOR" }, now);
         pid = recordApprovalOutcome(dataRoot, realm, id, now);
       });
       console.log(`approved: ${id}`);
@@ -659,7 +658,7 @@ export function buildProgram(): Command {
           name, realm, service: opts.service, account: opts.account,
           scope: opts.scope, autonomyLevel: opts.dial ?? "A1",
         }, now);
-        appendLedger(dataRoot, {
+        appendLedger({
           type: "credential-requested", detail: name, autonomyLevel: "AUTO",
           payload: { realm, scope: r.scope },
         }, now);
@@ -685,7 +684,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       const ref = await withLock(dataRoot, "cli:cred", now, async () => {
         const granted = grantCredential(dataRoot, new MacKeychain(), { name, realm, secret }, now);
-        appendLedger(dataRoot, {
+        appendLedger({
           type: "credential-granted", detail: name, autonomyLevel: "OPERATOR",
           payload: { realm, scope: granted.scope, dial: granted.autonomyLevel },
         }, now);
@@ -731,7 +730,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       await withLock(dataRoot, "cli:cred", now, async () => {
         revokeCredential(dataRoot, new MacKeychain(), realm, name, now);
-        appendLedger(dataRoot, { type: "credential-revoked", detail: name, autonomyLevel: "AUTO" }, now);
+        appendLedger({ type: "credential-revoked", detail: name, autonomyLevel: "AUTO" }, now);
       });
       console.log(`credential revoked: ${name}`);
     });
@@ -887,7 +886,7 @@ export function buildProgram(): Command {
           source: `local:apple.ts#${known.surface}`, surface: known.surface, scopes: opts.scopes,
           autonomyDial: opts.dial, artifactBytes: known.artifact, auditorLlm, now,
         });
-        if (r.installed) appendLedger(dataRoot, { type: "integration-installed", detail: name, autonomyLevel: "OPERATOR", payload: { realm, surface: known.surface } }, now);
+        if (r.installed) appendLedger({ type: "integration-installed", detail: name, autonomyLevel: "OPERATOR", payload: { realm, surface: known.surface } }, now);
         return r;
       });
       if (!res.installed) { console.log(`install refused: ${res.reason}`); process.exitCode = 1; return; }
@@ -907,7 +906,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       const r = await withLock(dataRoot, "cli:integration-activate", now, () => {
         const result = activateIntegration({ dataRoot, realm, name, artifactBytes: artifact });
-        if (result.active) appendLedger(dataRoot, { type: "integration-activated", detail: name, autonomyLevel: "AUTO", payload: { realm } }, now);
+        if (result.active) appendLedger({ type: "integration-activated", detail: name, autonomyLevel: "AUTO", payload: { realm } }, now);
         return Promise.resolve(result);
       });
       console.log(r.active ? `activated: ${name}` : `activate refused: ${r.reason}`);
@@ -925,7 +924,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       await withLock(dataRoot, "cli:integration", now, async () => {
         revokeIntegration({ dataRoot, realm, name, now });
-        appendLedger(dataRoot, { type: "integration-revoked", detail: name, autonomyLevel: "AUTO", payload: { realm } }, now);
+        appendLedger({ type: "integration-revoked", detail: name, autonomyLevel: "AUTO", payload: { realm } }, now);
       });
       console.log(`integration revoked: ${name}`);
     });
@@ -950,7 +949,7 @@ export function buildProgram(): Command {
         hour, minute, actionClass: "AUTO", createdAt: now };
       await withLock(dataRoot, "cli:schedule", now, () => {
         registerJob(dataRoot, job);
-        appendLedger(dataRoot, { type: "schedule-registered", detail: id, autonomyLevel: "AUTO", payload: { realm, cadence: job.cadence } }, now);
+        appendLedger({ type: "schedule-registered", detail: id, autonomyLevel: "AUTO", payload: { realm, cadence: job.cadence } }, now);
         return Promise.resolve();
       });
       console.log(`scheduled: ${id} (${job.cadence})`);
@@ -1006,7 +1005,7 @@ export function buildProgram(): Command {
         const job = readJob(dataRoot, id);
         const plist = renderLaunchdPlist({ jobId: id, tsxPath, cliPath, dataRoot, hour: job.hour, minute: job.minute });
         const p = installLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: id, plist });
-        appendLedger(dataRoot, { type: "schedule-launchd-installed", detail: id, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
+        appendLedger({ type: "schedule-launchd-installed", detail: id, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
         console.log(`launchd job loaded: ${p}`);
       });
     });
@@ -1020,7 +1019,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       await withLock(dataRoot, "cli:schedule", now, async () => {
         uninstallLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: id });
-        appendLedger(dataRoot, { type: "schedule-launchd-uninstalled", detail: id, autonomyLevel: "OPERATOR" }, now);
+        appendLedger({ type: "schedule-launchd-uninstalled", detail: id, autonomyLevel: "OPERATOR" }, now);
         console.log(`launchd job unloaded: ${id}`);
       });
     });
@@ -1034,7 +1033,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       await withLock(dataRoot, "cli:schedule", now, async () => {
         deleteJob(dataRoot, id);
-        appendLedger(dataRoot, { type: "schedule-deleted", detail: id, autonomyLevel: "AUTO" }, now);
+        appendLedger({ type: "schedule-deleted", detail: id, autonomyLevel: "AUTO" }, now);
         console.log(`deleted: ${id}`);
       });
     });
@@ -1060,7 +1059,7 @@ export function buildProgram(): Command {
             scopes: "read,create", autonomyDial: "A1", artifactBytes: known.artifact, auditorLlm, now,
           });
           if (r.installed) {
-            appendLedger(dataRoot, { type: "integration-installed", detail: name, autonomyLevel: "OPERATOR", payload: { realm, surface: known.surface } }, now);
+            appendLedger({ type: "integration-installed", detail: name, autonomyLevel: "OPERATOR", payload: { realm, surface: known.surface } }, now);
           }
           return { ok: r.installed, reason: r.reason };
         } catch (e) {
@@ -1179,7 +1178,7 @@ export function buildProgram(): Command {
         writeFileSync(launcherPath, renderPanelLauncherScript({ cliPath, dataRoot, port }), { mode: 0o755 });
         const plist = renderPanelDaemonPlist({ launcherPath, dataRoot });
         const p = installLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: "panel", plist });
-        appendLedger(dataRoot, { type: "panel-daemon-installed", detail: `port ${port}`, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
+        appendLedger({ type: "panel-daemon-installed", detail: `port ${port}`, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
         console.log(`panel daemon loaded: ${p}`);
         console.log(`panel: http://127.0.0.1:${port}/?token=${resolvePanelToken(dataRoot)}`);
       });
@@ -1193,7 +1192,7 @@ export function buildProgram(): Command {
       const now = new Date().toISOString();
       await withLock(dataRoot, "cli:panel", now, async () => {
         uninstallLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: "panel" });
-        appendLedger(dataRoot, { type: "panel-daemon-uninstalled", detail: "panel", autonomyLevel: "OPERATOR" }, now);
+        appendLedger({ type: "panel-daemon-uninstalled", detail: "panel", autonomyLevel: "OPERATOR" }, now);
         console.log("panel daemon unloaded");
       });
     });
@@ -1215,7 +1214,7 @@ export function buildProgram(): Command {
       try {
         await withLock(dataRoot, "cli:goals", now, async () => {
           addGoal(dataRoot, realm, opts.domain as GoalDomain, statement, now);
-          appendLedger(dataRoot, { type: "goal-added", detail: opts.domain, autonomyLevel: "OPERATOR" }, now);
+          appendLedger({ type: "goal-added", detail: opts.domain, autonomyLevel: "OPERATOR" }, now);
         });
         console.log(`added ${opts.domain} goal`);
       } catch (err) {

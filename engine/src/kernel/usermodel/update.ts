@@ -92,7 +92,7 @@ function applyOutcomes(
   now: string,
 ): number {
   const predictionById = new Map(predictionEntries.map((e) => [e.id, e]));
-  const outcomes = readLedger(dataRoot).filter(
+  const outcomes = readLedger().filter(
     (e) =>
       e.type === ANTICIPATION_OUTCOME &&
       e.payload?.realm === realm &&

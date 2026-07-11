@@ -59,7 +59,7 @@ describe("prepareDeliverable", () => {
     const outboxId = (result as { outboxId: string }).outboxId;
     expect(items[0].id).toBe(outboxId);
 
-    const preparedEntries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_PREPARED);
+    const preparedEntries = readLedger().filter((e) => e.type === ANTICIPATION_PREPARED);
     expect(preparedEntries).toHaveLength(1);
 
     const payload = preparedEntries[0].payload as Record<string, unknown>;
@@ -79,7 +79,7 @@ describe("prepareDeliverable", () => {
     const items = listOutbox(dataRoot, REALM);
     expect(items).toHaveLength(0);
 
-    const preparedEntries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_PREPARED);
+    const preparedEntries = readLedger().filter((e) => e.type === ANTICIPATION_PREPARED);
     expect(preparedEntries).toHaveLength(0);
   });
 

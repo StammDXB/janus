@@ -36,7 +36,7 @@ describe("gatherPanelData", () => {
       const now = "2026-06-23T12:00:00Z";
       // Write 55 ledger entries
       for (let i = 0; i < 55; i++) {
-        appendLedger(d, { type: "test-event", detail: `entry-${i}` }, now);
+        appendLedger({ type: "test-event", detail: `entry-${i}` }, now);
       }
       const data = await gatherPanelData(d, now);
       expect(data.ledger.length).toBeLessThanOrEqual(50);

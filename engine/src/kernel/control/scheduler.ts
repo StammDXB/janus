@@ -27,7 +27,7 @@ export async function runScheduledJob(args: RunScheduledJobArgs): Promise<RunSch
     const r = await reflectMemory({ dataRoot: args.dataRoot, realm: job.realm, llm: args.llm, now: args.now, scorer });
     const idx = reindexMemory(args.dataRoot);
     markJobRun(args.dataRoot, args.id, args.now);
-    appendLedger(args.dataRoot, {
+    appendLedger({
       type: "scheduled-job-run", detail: job.id, autonomyLevel: "AUTO",
       payload: { kind: job.kind, realm: job.realm, distilled: r.distilled, pruned: r.pruned, indexed: idx.indexed },
     }, args.now);

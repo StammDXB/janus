@@ -20,7 +20,7 @@ describe("BC8 killswitch (hard abort)", () => {
     engagePause(dir, "operator stop", "2026-06-22T10:00:00Z");
     expect(isPaused(dir)).toBe(true);
     expect(pauseReason(dir)).toContain("operator stop");
-    expect(readLedger(dir).some((e) => e.type === "pause")).toBe(true);
+    expect(readLedger().some((e) => e.type === "pause")).toBe(true);
   });
 
   it("assertNotPaused throws KillswitchEngagedError while paused", () => {
@@ -33,12 +33,12 @@ describe("BC8 killswitch (hard abort)", () => {
     releasePause(dir, "2026-06-22T10:05:00Z");
     expect(isPaused(dir)).toBe(false);
     expect(() => assertNotPaused(dir)).not.toThrow();
-    expect(readLedger(dir).some((e) => e.type === "resume")).toBe(true);
+    expect(readLedger().some((e) => e.type === "resume")).toBe(true);
   });
 
   it("releasePause on an unpaused system is a no-op (no spurious resume ledger entry)", () => {
     releasePause(dir, "2026-06-22T10:00:00Z");
     expect(isPaused(dir)).toBe(false);
-    expect(readLedger(dir).some((e) => e.type === "resume")).toBe(false);
+    expect(readLedger().some((e) => e.type === "resume")).toBe(false);
   });
 });

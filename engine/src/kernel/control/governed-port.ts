@@ -34,7 +34,6 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
       const check = checkBudget(config, loadDailySpend(dataRoot, day), jobCalls);
       if (!check.allowed) {
         appendLedger(
-          dataRoot,
           { type: "spend-cap-hit", detail: check.reason, autonomyLevel: "AUTO", payload: { jobId, jobCalls } },
           now,
         );
@@ -55,7 +54,6 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
       const costUSD = res.costUSD ?? 0;
       const spent = recordSpend(dataRoot, day, tokens, costUSD);
       appendLedger(
-        dataRoot,
         {
           type: "model-call",
           detail: `${res.model} (${tokens} tokens, ${metered})`,

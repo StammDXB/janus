@@ -66,7 +66,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
             ? actionArgs["reason"]
             : "panel pause";
           engagePause(dataRoot, reason, now);
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "panel-action",
             detail: "pause",
             autonomyLevel: "OPERATOR",
@@ -76,7 +76,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
 
         case "resume": {
           releasePause(dataRoot, now);
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "panel-action",
             detail: "resume",
             autonomyLevel: "OPERATOR",
@@ -92,7 +92,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
             now,
             scorer: new LlmScorer(llm),
           });
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "panel-action",
             detail: "reflect",
             autonomyLevel: "AUTO",
@@ -106,7 +106,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
 
         case "reindex": {
           reindexMemory(dataRoot);
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "panel-action",
             detail: "reindex",
             autonomyLevel: "AUTO",
@@ -132,7 +132,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
               dataRoot, repoRoot, proposalId: id, baselinePath, auditorLlm, now,
             });
           }
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "panel-action",
             detail: `approve-proposal:${id}`,
             autonomyLevel: "OPERATOR",
@@ -166,7 +166,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
           // Step 3: record surfaced engagement and ledger entry.
           recordSurfaced(dataRoot, { realm, welcome: up }, now);
 
-          appendLedger(dataRoot, {
+          appendLedger({
             type: "panel-action",
             detail: `feedback:${up ? "up" : "down"}`,
             autonomyLevel: "OPERATOR",

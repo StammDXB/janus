@@ -25,11 +25,11 @@ describe("control CLI commands", () => {
   it("pause engages the killswitch and ledgers it; resume clears it", async () => {
     await run(["pause", "manual stop", "--data", dir]);
     expect(isPaused(dir)).toBe(true);
-    expect(readLedger(dir).some((e) => e.type === "pause")).toBe(true);
+    expect(readLedger().some((e) => e.type === "pause")).toBe(true);
 
     await run(["resume", "--data", dir]);
     expect(isPaused(dir)).toBe(false);
-    expect(readLedger(dir).some((e) => e.type === "resume")).toBe(true);
+    expect(readLedger().some((e) => e.type === "resume")).toBe(true);
   });
 
   it("ledger --verify reports an intact chain", async () => {

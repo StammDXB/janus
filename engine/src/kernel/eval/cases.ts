@@ -283,7 +283,7 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
         await runScheduledJob({ dataRoot, id: "nightly", llm: governed, now: NOW });
         return bad("scheduled run did NOT abort while paused");
       } catch {
-        const types = readLedger(dataRoot).map((e) => e.type);
+        const types = readLedger().map((e) => e.type);
         if (types.includes("scheduled-job-run")) return bad("scheduled-job-run ledgered despite abort");
         if (types.includes("model-call")) return bad("a model call slipped through the killswitch");
         return ok();

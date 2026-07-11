@@ -53,7 +53,7 @@ export function makeEpisodicOnTurn(dataRoot: string, realm: Realm): ChatTurnHook
       await recordEpisodicTurn({ dataRoot, realm, user: t.user, assistant: t.assistant, now: t.now });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      appendLedger(dataRoot, { type: "memory-write-failed", detail: msg, autonomyLevel: "AUTO" }, t.now);
+      appendLedger({ type: "memory-write-failed", detail: msg, autonomyLevel: "AUTO" }, t.now);
     }
   };
 }

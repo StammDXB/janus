@@ -50,7 +50,7 @@ export function computeMetrics(
   // Half-open-above window [now - windowDays, now]: bounded BELOW by the cutoff and
   // ABOVE by `now`, so passing an earlier `now` yields a clean prior window (the
   // window-over-window trend depends on the two windows being disjoint).
-  const windowedEntries = readLedger(dataRoot).filter((e) => {
+  const windowedEntries = readLedger().filter((e) => {
     const t = Date.parse(e.ts);
     return t >= cutoffMs && t <= nowMs;
   });

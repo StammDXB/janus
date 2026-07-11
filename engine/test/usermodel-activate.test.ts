@@ -46,7 +46,7 @@ describe("P4 Task 1 — namespace unification + rescoring activation", () => {
     const entry = predEntries[0];
 
     // Read the ledger predictionId from the anticipation-prediction event
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const ledgerEvent = ledger.find((e) => e.type === ANTICIPATION_PREDICTION);
     expect(ledgerEvent).toBeDefined();
     const ledgerPredictionId = ledgerEvent!.payload!.predictionId as string;
@@ -65,7 +65,7 @@ describe("P4 Task 1 — namespace unification + rescoring activation", () => {
     await predictNeeds({ llm, dataRoot, realm: "business", now: T1 });
 
     // Step 2: read ledger predictionId
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const predEvent = ledger.find((e) => e.type === ANTICIPATION_PREDICTION);
     expect(predEvent).toBeDefined();
     const predictionId = predEvent!.payload!.predictionId as string;

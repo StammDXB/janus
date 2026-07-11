@@ -51,7 +51,7 @@ function registerVaultCommands(program: Command): void {
         await withLock(dataRoot, "cli:vault-add", now, async () => {
           const others = readVaultsChecked(dataRoot).vaults.filter((v) => v.name !== name);
           writeVaults(dataRoot, [...others, entry]);
-          appendLedger(dataRoot, { type: "vault-mounted", detail: name, autonomyLevel: "OPERATOR" }, now);
+          appendLedger({ type: "vault-mounted", detail: name, autonomyLevel: "OPERATOR" }, now);
         });
         console.log(`vault: mounted "${name}" (read-only, realm ${entry.realm}) — run: janus ingest`);
       } catch (err) {
@@ -94,7 +94,6 @@ function registerIngestCommand(program: Command): void {
           `(${r.secretsSkipped} secret-bearing skipped, ${r.skippedFiles} unreadable) in ${r.ms}ms`,
         );
         appendLedger(
-          dataRoot,
           { type: "corpus-ingested", detail: `${r.files} files`, autonomyLevel: "OPERATOR" },
           now,
         );

@@ -58,7 +58,7 @@ describe("janus brief", () => {
     expect(output).toContain("Lucas needs a meeting prep brief");
     expect(output).toMatch(/conf \d+%/);
 
-    const surfaced = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_SURFACED);
+    const surfaced = readLedger().filter((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toHaveLength(1);
     expect(surfaced[0].payload?.welcome).toBe(false);
   });
@@ -70,7 +70,7 @@ describe("janus brief", () => {
 
     expect(output).toContain("Nothing prepared or anticipated right now.");
 
-    const surfaced = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_SURFACED);
+    const surfaced = readLedger().filter((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toHaveLength(0);
   });
 
@@ -81,7 +81,7 @@ describe("janus brief", () => {
     );
 
     expect(output).toMatch(/outcome recorded/);
-    const outcomes = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0].payload?.ready).toBe(false);
   });
@@ -117,7 +117,7 @@ describe("chatStartHint (unit)", () => {
   it("returns null and records no surfaced event when brief is empty", () => {
     const hint = chatStartHint(dataRoot, "business", NOW);
     expect(hint).toBeNull();
-    const surfaced = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_SURFACED);
+    const surfaced = readLedger().filter((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toHaveLength(0);
   });
 
@@ -134,7 +134,7 @@ describe("chatStartHint (unit)", () => {
     expect(hint).toMatch(/1 thing/);
 
     // Silence discipline: chat-start hint MUST NOT record a surfaced event
-    const surfaced = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_SURFACED);
+    const surfaced = readLedger().filter((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toHaveLength(0);
   });
 
@@ -151,7 +151,7 @@ describe("chatStartHint (unit)", () => {
     expect(hint).toMatch(/1 thing/);
 
     // Silence discipline preserved
-    const surfaced = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_SURFACED);
+    const surfaced = readLedger().filter((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toHaveLength(0);
   });
 });

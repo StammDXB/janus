@@ -66,7 +66,7 @@ export async function proposePanelLayout(args: ProposePanelArgs): Promise<Propos
 
   // 4. Persist proposal + ledger; keep the worktree only if it could be applied.
   writeProposal(dataRoot, { ...proposal, disposition: verdict.disposition });
-  appendLedger(dataRoot, {
+  appendLedger({
     type: "panel-proposed", detail: `${PANEL_CAPABILITY} → ${verdict.disposition}`,
     autonomyLevel: "AUTO", verdict: verdict.disposition,
     payload: { proposalId: PROPOSAL_ID, reasons: verdict.reasons },
@@ -132,7 +132,7 @@ export async function applyPanelLayout(args: ApplyPanelArgs): Promise<ApplyPanel
   // Record baseline from the MERGED layout (passing-only), then ledger the promotion.
   const results = await runEvalSuite([loadPanelEvalCase(dataRoot)], detCtx(now), { tiers: ["deterministic"] });
   saveBaseline(baselinePath, results.filter((r) => r.pass));
-  appendLedger(dataRoot, {
+  appendLedger({
     type: "panel-promoted", detail: PANEL_CAPABILITY, autonomyLevel: "OPERATOR",
     verdict: verdict.disposition, payload: { proposalId: p.id, branch: p.branch },
   }, now);

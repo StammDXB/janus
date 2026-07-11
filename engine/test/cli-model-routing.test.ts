@@ -51,7 +51,7 @@ describe("buildGuardedPort — routes every cloud call through the policy router
       const fake = new FakeAdapter("ok");
       const port = buildGuardedPort(d, () => "business", "test-job", { adapter: fake });
       await port.complete({ system: "s", messages: [{ role: "user", content: "x" }], task: "score" });
-      const calls = readLedger(d).filter((e) => e.type === "model-call");
+      const calls = readLedger().filter((e) => e.type === "model-call");
       const last = calls[calls.length - 1];
       expect((last.payload as { task?: string })?.task).toBe("score");
     });

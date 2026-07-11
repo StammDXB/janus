@@ -130,7 +130,7 @@ describe("dispatchTool", () => {
     // Handler called exactly once
     expect(spy).toHaveBeenCalledTimes(1);
     // Ledger has one tool-call entry
-    const entries = readLedger(dir);
+    const entries = readLedger();
     expect(entries).toHaveLength(1);
     expect(entries[0].type).toBe("tool-call");
     expect(entries[0].detail).toBe("list-things");

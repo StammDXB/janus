@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
+import { ledgerPath as controlLedgerPath } from "./paths.js";
 
 export interface LedgerEvent {
   type: string;
@@ -19,8 +20,11 @@ export interface LedgerEntry extends LedgerEvent {
 
 const GENESIS = "0".repeat(64);
 
-export function ledgerPath(dataRoot: string): string {
-  return join(dataRoot, "control", "ledger.ndjson");
+// Delegates to control/paths.ts — the single source of the control-plane
+// location. No dataRoot parameter: an ignored one would be a landmine
+// (a test passing a tmp dataRoot would silently hit the real ~/.janus).
+export function ledgerPath(): string {
+  return controlLedgerPath();
 }
 
 // Canonical, order-stable serialization of everything except `hash`.
@@ -34,8 +38,8 @@ function hashEntry(e: Omit<LedgerEntry, "hash">): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-export function readLedger(dataRoot: string): LedgerEntry[] {
-  const path = ledgerPath(dataRoot);
+export function readLedger(): LedgerEntry[] {
+  const path = ledgerPath();
   if (!existsSync(path)) return [];
   return readFileSync(path, "utf8")
     .split("\n")
@@ -43,15 +47,15 @@ export function readLedger(dataRoot: string): LedgerEntry[] {
     .map((l) => JSON.parse(l) as LedgerEntry);
 }
 
-function lastEntry(dataRoot: string): LedgerEntry | null {
-  const path = ledgerPath(dataRoot);
+function lastEntry(): LedgerEntry | null {
+  const path = ledgerPath();
   if (!existsSync(path)) return null;
   const lines = readFileSync(path, "utf8").split("\n").filter((l) => l.trim());
   return lines.length ? (JSON.parse(lines[lines.length - 1]) as LedgerEntry) : null;
 }
 
-export function appendLedger(dataRoot: string, event: LedgerEvent, now: string): LedgerEntry {
-  const last = lastEntry(dataRoot);
+export function appendLedger(event: LedgerEvent, now: string): LedgerEntry {
+  const last = lastEntry();
   const prevHash = last ? last.hash : GENESIS;
   const base: Omit<LedgerEntry, "hash"> = {
     seq: (last ? last.seq : 0) + 1,
@@ -59,15 +63,15 @@ export function appendLedger(dataRoot: string, event: LedgerEvent, now: string):
     autonomyLevel: event.autonomyLevel, verdict: event.verdict, payload: event.payload, prevHash,
   };
   const entry: LedgerEntry = { ...base, hash: hashEntry(base) };
-  const path = ledgerPath(dataRoot);
+  const path = ledgerPath();
   mkdirSync(dirname(path), { recursive: true });
   appendFileSync(path, JSON.stringify(entry) + "\n");
   return entry;
 }
 
-export function verifyLedger(dataRoot: string): { ok: boolean; brokenAt?: number } {
+export function verifyLedger(): { ok: boolean; brokenAt?: number } {
   let prevHash = GENESIS;
-  for (const e of readLedger(dataRoot)) {
+  for (const e of readLedger()) {
     if (e.prevHash !== prevHash) return { ok: false, brokenAt: e.seq };
     const { hash, ...rest } = e;
     if (hashEntry(rest) !== hash) return { ok: false, brokenAt: e.seq };

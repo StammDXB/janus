@@ -74,7 +74,7 @@ export async function gatherPanelData(dataRoot: string, now: string, realm: Real
     budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap, costUSD: spend.costUSD },
     coverage,
     proposals,
-    ledger: readLedger(dataRoot).slice(-50),
+    ledger: readLedger().slice(-50),
     anticipation: buildBrief(dataRoot, realm, now),
     dial: readDial(dataRoot),
   };

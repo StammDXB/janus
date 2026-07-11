@@ -40,7 +40,7 @@ describe("runPanelAction", () => {
     });
     expect(res.ok).toBe(true);
     expect(isPaused(dataRoot)).toBe(true);
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "pause");
     expect(entry).toBeDefined();
     expect(entry?.autonomyLevel).toBe("OPERATOR");
@@ -62,7 +62,7 @@ describe("runPanelAction", () => {
     });
     expect(res.ok).toBe(true);
     expect(isPaused(dataRoot)).toBe(false);
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "resume");
     expect(entry).toBeDefined();
     expect(entry?.autonomyLevel).toBe("OPERATOR");
@@ -76,7 +76,7 @@ describe("runPanelAction", () => {
       name: "reflect", args: {}, now: NOW, llm, auditorLlm,
     });
     expect(res.ok).toBe(true);
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "reflect");
     expect(entry).toBeDefined();
     expect(entry?.autonomyLevel).toBe("AUTO");
@@ -90,7 +90,7 @@ describe("runPanelAction", () => {
       name: "reindex", args: {}, now: NOW, llm, auditorLlm,
     });
     expect(res.ok).toBe(true);
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "reindex");
     expect(entry).toBeDefined();
     expect(entry?.autonomyLevel).toBe("AUTO");

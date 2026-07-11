@@ -30,6 +30,6 @@ describe("BC6 onboarding orchestrator + dial", () => {
     expect(existsSync(res.userPath)).toBe(true);
     expect(existsSync(res.personaPath)).toBe(true);
     expect(existsSync(res.dialPath)).toBe(true);
-    expect(readLedger(dir).some((e) => e.type === "onboarding")).toBe(true);
+    expect(readLedger().some((e) => e.type === "onboarding")).toBe(true);
   });
 });

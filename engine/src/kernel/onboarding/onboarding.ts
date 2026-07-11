@@ -32,7 +32,6 @@ export function runOnboarding(args: {
   );
   const dp = writeDial(dataRoot, now);
   appendLedger(
-    dataRoot,
     { type: "onboarding", detail: `realm ${realm} onboarded (constitution-first)`, autonomyLevel: "AUTO" },
     now,
   );

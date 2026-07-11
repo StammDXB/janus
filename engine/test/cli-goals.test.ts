@@ -47,7 +47,7 @@ describe("janus goals command group", () => {
 
   it("goals add appends a goal-added ledger entry", async () => {
     await run(["goals", "add", "--realm", "business", "--domain", "social", "Grow network to 1k followers", "--data", dir]);
-    const entries = readLedger(dir);
+    const entries = readLedger();
     expect(entries.some((e) => e.type === "goal-added" && e.detail === "social")).toBe(true);
   });
 

@@ -35,7 +35,7 @@ export function recordPrediction(
   assertRealm(p.realm);
   assertNoSecret(p.need, "need");
   assertNoSecret(p.kind, "kind");
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_PREDICTION,
     detail: `${p.realm}: ${p.need}`,
     autonomyLevel: "AUTO",
@@ -49,7 +49,7 @@ export function recordPrepared(
   now: string,
 ): LedgerEntry {
   assertRealm(p.realm);
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_PREPARED,
     detail: `${p.realm}: prepared ${p.outboxId} for ${p.predictionId}`,
     autonomyLevel: "AUTO",
@@ -63,7 +63,7 @@ export function recordSurfaced(
   now: string,
 ): LedgerEntry {
   assertRealm(p.realm);
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_SURFACED,
     detail: `${p.realm}: surfaced (welcome=${p.welcome})`,
     autonomyLevel: "AUTO",
@@ -77,7 +77,7 @@ export function recordOutcome(
   now: string,
 ): LedgerEntry {
   assertRealm(p.realm);
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_OUTCOME,
     detail: `${p.realm}: need ${p.ready ? "READY" : "MISSED"} (${p.verdict})`,
     autonomyLevel: "AUTO",
@@ -91,7 +91,7 @@ export function recordWorkOpen(
   now: string,
 ): LedgerEntry {
   assertRealm(p.realm);
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_WORK_OPEN,
     detail: `${p.realm}: work open ${p.workItemId}`,
     autonomyLevel: "AUTO",
@@ -105,7 +105,7 @@ export function recordWorkAdvanced(
   now: string,
 ): LedgerEntry {
   assertRealm(p.realm);
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_WORK_ADVANCED,
     detail: `${p.realm}: work advanced ${p.workItemId}`,
     autonomyLevel: "AUTO",
@@ -121,7 +121,7 @@ export function recordAnticipationRun(
   now: string,
 ): LedgerEntry {
   assertRealm(p.realm);
-  return appendLedger(dataRoot, {
+  return appendLedger({
     type: ANTICIPATION_RUN,
     detail: `${p.realm}: predicted ${p.predicted}, prepared ${p.preparedOutboxId ?? "none"}`,
     autonomyLevel: "AUTO",

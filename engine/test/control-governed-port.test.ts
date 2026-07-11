@@ -22,7 +22,7 @@ describe("BC9+BC8 GovernedPort", () => {
     const r = await port.complete(req);
     expect(r.text).toBe("pong");
     expect(loadDailySpend(dir, "2026-06-22").calls).toBe(1);
-    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    const calls = readLedger().filter((e) => e.type === "model-call");
     expect(calls).toHaveLength(1);
     expect((calls[0].payload as { task?: string })?.task).toBe("(undeclared)");
   });
@@ -30,7 +30,7 @@ describe("BC9+BC8 GovernedPort", () => {
   it("ledgers the declared task class on the model-call payload when req.task is set", async () => {
     const port = makeGovernedPort({ inner: new FakeAdapter("pong"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "test" });
     await port.complete({ ...req, task: "score" });
-    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    const calls = readLedger().filter((e) => e.type === "model-call");
     expect((calls[0].payload as { task?: string })?.task).toBe("score");
   });
 
@@ -47,7 +47,7 @@ describe("BC9+BC8 GovernedPort", () => {
     await port.complete(req);
     expect(loadDailySpend(dir, "2026-06-22").tokens).toBe(1500);
     expect(loadDailySpend(dir, "2026-06-22").costUSD).toBeCloseTo(0.0123);
-    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    const calls = readLedger().filter((e) => e.type === "model-call");
     expect(calls[0].detail).toContain("real");
   });
 
@@ -56,7 +56,7 @@ describe("BC9+BC8 GovernedPort", () => {
     await port.complete(req);
     expect(loadDailySpend(dir, "2026-06-22").tokens).toBeGreaterThan(0);
     expect(loadDailySpend(dir, "2026-06-22").costUSD).toBe(0);
-    const calls = readLedger(dir).filter((e) => e.type === "model-call");
+    const calls = readLedger().filter((e) => e.type === "model-call");
     expect(calls[0].detail).toContain("estimated");
   });
 
@@ -73,7 +73,7 @@ describe("BC9+BC8 GovernedPort", () => {
     const port = makeGovernedPort({ inner: new FakeAdapter("ok"), dataRoot: dir, config, clock: () => NOW, jobId: "test" });
     await port.complete(req);                 // 1st ok
     await expect(port.complete(req)).rejects.toBeInstanceOf(BudgetExceededError); // 2nd refused
-    expect(readLedger(dir).some((e) => e.type === "spend-cap-hit")).toBe(true);
+    expect(readLedger().some((e) => e.type === "spend-cap-hit")).toBe(true);
   });
 
   it("refuses when the daily call cap is already met", async () => {

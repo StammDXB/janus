@@ -44,7 +44,7 @@ describe("predictNeeds", () => {
     expect(needs[0].predictionId).toMatch(/^pred-[0-9a-f]{8}$/);
     expect(needs[1].predictionId).toMatch(/^pred-[0-9a-f]{8}$/);
 
-    const ledgerEntries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_PREDICTION);
+    const ledgerEntries = readLedger().filter((e) => e.type === ANTICIPATION_PREDICTION);
     expect(ledgerEntries).toHaveLength(2);
   });
 
@@ -55,7 +55,7 @@ describe("predictNeeds", () => {
     const needs = await predictNeeds({ llm, dataRoot, realm: "business", now: NOW });
 
     expect(needs).toEqual([]);
-    const ledgerEntries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_PREDICTION);
+    const ledgerEntries = readLedger().filter((e) => e.type === ANTICIPATION_PREDICTION);
     expect(ledgerEntries).toHaveLength(0);
   });
 
@@ -74,7 +74,7 @@ describe("predictNeeds", () => {
     expect(needs).toHaveLength(1);
     expect(needs[0].need).toBe("Prepare slide deck");
 
-    const ledgerEntries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_PREDICTION);
+    const ledgerEntries = readLedger().filter((e) => e.type === ANTICIPATION_PREDICTION);
     expect(ledgerEntries).toHaveLength(1);
   });
 
@@ -93,7 +93,7 @@ describe("predictNeeds", () => {
     expect(needs[0].need).toBe("Task A");
 
     // The cap must also stop ledger recording — only 1 anticipation-prediction event recorded
-    const entries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_PREDICTION);
+    const entries = readLedger().filter((e) => e.type === ANTICIPATION_PREDICTION);
     expect(entries).toHaveLength(1);
   });
 

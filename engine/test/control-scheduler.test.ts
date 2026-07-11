@@ -26,7 +26,7 @@ describe("runScheduledJob", () => {
       const res = await runScheduledJob({ dataRoot: d, id: "nightly-reflect", llm: fakeLlm("Acme wants a Q3 proposal."), now: NOW });
       expect(res.ran).toBe(true);
       expect(readJob(d, "nightly-reflect").lastRunAt).toBe(NOW);
-      const types = readLedger(d).map((e) => e.type);
+      const types = readLedger().map((e) => e.type);
       expect(types).toContain("scheduled-job-run");
     } finally { rmSync(d, { recursive: true, force: true }); }
   });

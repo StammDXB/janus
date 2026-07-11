@@ -8,7 +8,7 @@ export function recordApprovalOutcome(
   outboxId: string,
   now: string,
 ): string | null {
-  const entries = readLedger(dataRoot);
+  const entries = readLedger();
   const match = entries
     .filter(
       (e) =>

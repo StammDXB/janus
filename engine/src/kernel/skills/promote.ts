@@ -76,7 +76,7 @@ export async function proposeSkill(args: ProposeSkillArgs): Promise<ProposeSkill
 
   // 4. Persist proposal + ledger. Keep the worktree only if it could be applied.
   writeProposal(dataRoot, { ...proposal, disposition: verdict.disposition });
-  appendLedger(dataRoot, {
+  appendLedger({
     type: "skill-proposed", detail: `${spec.capability} → ${verdict.disposition}`,
     autonomyLevel: "AUTO", verdict: verdict.disposition,
     payload: { proposalId, reasons: verdict.reasons },
@@ -154,7 +154,7 @@ export async function applySkill(args: ApplySkillArgs): Promise<ApplySkillResult
   const results = await runEvalSuite(mergedCases, detCtx(now), { tiers: ["deterministic", "live"] });
   saveBaseline(baselinePath, results.filter((r) => r.pass));
   reindexSkills(dataRoot);
-  appendLedger(dataRoot, {
+  appendLedger({
     type: "skill-promoted", detail: p.capabilityId, autonomyLevel: "OPERATOR",
     verdict: verdict.disposition, payload: { proposalId: p.id, branch: p.branch },
   }, now);

@@ -55,7 +55,7 @@ export async function learnFromFeedback(args: {
   // Skipped when recordOutcome=false (caller already recorded the outcome).
   let outcomeRecorded = false;
   if (recordOutcome) {
-    const ledger = readLedger(dataRoot);
+    const ledger = readLedger();
     const prepared = ledger
       .filter((e) => e.type === ANTICIPATION_PREPARED && e.payload?.realm === realm)
       .at(-1);

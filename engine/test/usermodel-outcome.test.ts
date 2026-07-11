@@ -28,7 +28,7 @@ describe("recordApprovalOutcome", () => {
 
     expect(pid).toBe("pred-aaaa1111");
 
-    const entries = readLedger(root);
+    const entries = readLedger();
     const outcomes = entries.filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0].payload).toMatchObject({
@@ -46,7 +46,7 @@ describe("recordApprovalOutcome", () => {
 
     expect(pid).toBeNull();
 
-    const outcomes = readLedger(root).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(0);
   });
 
@@ -57,7 +57,7 @@ describe("recordApprovalOutcome", () => {
 
     expect(pid).toBeNull();
 
-    const outcomes = readLedger(root).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(0);
   });
 
@@ -71,7 +71,7 @@ describe("recordApprovalOutcome", () => {
 
     expect(pid).toBe("pred-second");
 
-    const outcomes = readLedger(root).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0].payload?.predictionId).toBe("pred-second");
   });
@@ -79,7 +79,7 @@ describe("recordApprovalOutcome", () => {
   it("prepared event with no predictionId returns null and records nothing (fix #1)", () => {
     const root = freshRoot();
     // Write a raw prepared event omitting predictionId to simulate a malformed event
-    appendLedger(root, {
+    appendLedger({
       type: ANTICIPATION_PREPARED,
       detail: "business: prepared 2026-06-25-nopred for (none)",
       payload: { realm: "business", outboxId: "2026-06-25-nopred", preparedAt: T1 },
@@ -88,7 +88,7 @@ describe("recordApprovalOutcome", () => {
 
     expect(pid).toBeNull();
 
-    const outcomes = readLedger(root).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(0);
   });
 });
@@ -98,7 +98,7 @@ describe("recordManualOutcome", () => {
     const root = freshRoot();
     recordManualOutcome(root, "business", { ready: false, verdict: "ignored" }, T1);
 
-    const outcomes = readLedger(root).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0].payload).toMatchObject({
       ready: false,
@@ -116,7 +116,7 @@ describe("recordManualOutcome", () => {
       T1,
     );
 
-    const outcomes = readLedger(root).filter((e) => e.type === ANTICIPATION_OUTCOME);
+    const outcomes = readLedger().filter((e) => e.type === ANTICIPATION_OUTCOME);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0].payload).toMatchObject({
       ready: true,

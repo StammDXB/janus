@@ -174,7 +174,7 @@ describe("feedback panel action", () => {
   it("up:true with outboxId records approval outcome + surfaced welcome + ok:true", async () => {
     // Seed a prepared event so recordApprovalOutcome can find it
     const item = draftToOutbox(d, "business", { kind: "note", title: "For approval", body: "body" }, NOW);
-    appendLedger(d, {
+    appendLedger({
       type: ANTICIPATION_PREPARED,
       detail: `business: prepared ${item.id} for pred-test`,
       autonomyLevel: "AUTO",
@@ -184,7 +184,7 @@ describe("feedback panel action", () => {
     const result = await runPanelAction(makePanelArgs(d, "feedback", { up: true, outboxId: item.id }));
     expect(result.ok).toBe(true);
 
-    const ledger = readLedger(d);
+    const ledger = readLedger();
     // Surfaced event recorded
     const surfaced = ledger.find((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toBeDefined();
@@ -198,7 +198,7 @@ describe("feedback panel action", () => {
     const result = await runPanelAction(makePanelArgs(d, "feedback", { up: false }));
     expect(result.ok).toBe(true);
 
-    const ledger = readLedger(d);
+    const ledger = readLedger();
     const surfaced = ledger.find((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toBeDefined();
     expect(surfaced!.payload?.welcome).toBe(false);
@@ -211,7 +211,7 @@ describe("feedback panel action", () => {
     const result = await runPanelAction(makePanelArgs(d, "feedback", { up: false, why: "too verbose" }));
     expect(result.ok).toBe(true);
 
-    const ledger = readLedger(d);
+    const ledger = readLedger();
     const surfaced = ledger.find((e) => e.type === ANTICIPATION_SURFACED);
     expect(surfaced).toBeDefined();
     expect(surfaced!.payload?.welcome).toBe(false);
@@ -222,7 +222,7 @@ describe("feedback panel action", () => {
     const result = await runPanelAction(makePanelArgs(d, "feedback", { up: true }));
     expect(result.ok).toBe(true);
 
-    const ledger = readLedger(d);
+    const ledger = readLedger();
     const outcomes = ledger.filter((e) => e.type === ANTICIPATION_OUTCOME);
     // Exactly one outcome recorded
     expect(outcomes).toHaveLength(1);
@@ -236,7 +236,7 @@ describe("feedback panel action", () => {
   it("exactly-one-outcome: feedback with up:true + outboxId + why writes ONE anticipation-outcome and ONE learned standard entry", async () => {
     // Seed an outbox item and a prepared event
     const item = draftToOutbox(d, "business", { kind: "note", title: "Draft to approve", body: "body" }, NOW);
-    appendLedger(d, {
+    appendLedger({
       type: ANTICIPATION_PREPARED,
       detail: `business: prepared ${item.id} for pred-exact`,
       autonomyLevel: "AUTO",
@@ -260,7 +260,7 @@ describe("feedback panel action", () => {
     const result = await runPanelAction(panelArgs);
     expect(result.ok).toBe(true);
 
-    const ledger = readLedger(d);
+    const ledger = readLedger();
     const outcomes = ledger.filter((e) => e.type === ANTICIPATION_OUTCOME);
     // EXACTLY ONE outcome — not two (the double-record bug)
     expect(outcomes).toHaveLength(1);
@@ -296,7 +296,7 @@ describe("feedback panel action", () => {
     await expect(runPanelAction(panelArgs)).rejects.toBeInstanceOf(KillswitchEngagedError);
 
     // No half-recorded state — no outcome, no surfaced, no panel-action event written
-    const ledger = readLedger(d);
+    const ledger = readLedger();
     const outcomes = ledger.filter((e) => e.type === ANTICIPATION_OUTCOME);
     const surfaced = ledger.filter((e) => e.type === ANTICIPATION_SURFACED);
     const panelActions = ledger.filter((e) => e.type === "panel-action" && e.detail?.startsWith("feedback:"));

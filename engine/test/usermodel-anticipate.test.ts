@@ -55,7 +55,7 @@ describe("runAnticipation", () => {
     expect(result.predicted).toBe(1);
     expect(typeof result.preparedOutboxId).toBe("string");
 
-    const entries = readLedger(dataRoot);
+    const entries = readLedger();
     const predEntries = entries.filter((e) => e.type === ANTICIPATION_PREDICTION);
     const prepEntries = entries.filter((e) => e.type === ANTICIPATION_PREPARED);
     const runEntries = entries.filter((e) => e.type === ANTICIPATION_RUN);
@@ -68,7 +68,7 @@ describe("runAnticipation", () => {
     expect(runEntry.payload?.predicted).toBe(1);
     expect(runEntry.payload?.preparedOutboxId).toBe(result.preparedOutboxId);
 
-    expect(verifyLedger(dataRoot).ok).toBe(true);
+    expect(verifyLedger().ok).toBe(true);
 
     const outboxItems = listOutbox(dataRoot, REALM);
     expect(outboxItems).toHaveLength(1);
@@ -86,7 +86,7 @@ describe("runAnticipation", () => {
     expect(result.predicted).toBe(0);
     expect(result.preparedOutboxId).toBeNull();
 
-    const runEntries = readLedger(dataRoot).filter((e) => e.type === ANTICIPATION_RUN);
+    const runEntries = readLedger().filter((e) => e.type === ANTICIPATION_RUN);
     expect(runEntries).toHaveLength(1);
     expect(runEntries[0].payload?.preparedOutboxId).toBeNull();
 
