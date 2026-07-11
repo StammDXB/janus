@@ -64,6 +64,7 @@ import { APPLE_REMINDERS_ARTIFACT, APPLE_CALENDAR_ARTIFACT } from "../kernel/int
 import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "../kernel/control/schedule.js";
 import { runScheduledJob } from "../kernel/control/scheduler.js";
 import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist, renderPanelLauncherScript } from "../kernel/control/launchd.js";
+import { panelLauncherPath } from "../kernel/control/paths.js";
 import { gatherPanelData } from "../kernel/panel/data.js";
 import { renderPanel } from "../kernel/panel/render.js";
 import { parseLayout, layoutPath } from "../kernel/panel/layout.js";
@@ -355,7 +356,7 @@ export function buildProgram(): Command {
       // browser, then drop into the terminal chat. Best-effort: the URL is always
       // printed so a failed `open` still leaves something clickable.
       if (opts.panel) {
-        const url = resolvePanelUrl(dataRoot, 7777);
+        const url = resolvePanelUrl(7777);
         if (process.platform === "darwin") {
           execFile("open", [url], () => { /* best-effort: URL printed below */ });
         }
@@ -1144,7 +1145,7 @@ export function buildProgram(): Command {
       // Stable, persisted token so the supervised panel keeps ONE URL across
       // restarts (launchd KeepAlive re-execs this command — a random token would
       // invalidate the operator's bookmark every restart).
-      const token = resolvePanelToken(dataRoot);
+      const token = resolvePanelToken();
       const llm = buildGuardedPort(dataRoot, () => realm, "panel-chat");
       const auditorLlm = buildGuardedPort(dataRoot, () => realm, "panel-action");
       const chatApi = makePanelChat(dataRoot, realm, llm);
@@ -1152,7 +1153,7 @@ export function buildProgram(): Command {
         runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
       const handle = await startPanelServer({ dataRoot, realm, port, token, chat: chatApi.send, chatApi, action, now });
       // Write the live URL where the operator / launchd log can find it.
-      writeFileSync(panelUrlPath(dataRoot), handle.url + "\n");
+      writeFileSync(panelUrlPath(), handle.url + "\n");
       console.log(`Panel: ${handle.url}`);
       console.log(`loopback-only (127.0.0.1); token-protected; Ctrl-C to stop`);
     });
@@ -1172,14 +1173,14 @@ export function buildProgram(): Command {
           process.exitCode = 1;
           return;
         }
-        const launcherPath = join(dataRoot, "control", "panel.launcher.sh");
-        mkdirSync(dirname(launcherPath), { recursive: true });
+        const launcherPath = panelLauncherPath();
+        mkdirSync(dirname(launcherPath), { recursive: true, mode: 0o700 });
         writeFileSync(launcherPath, renderPanelLauncherScript({ cliPath, dataRoot, port }), { mode: 0o755 });
-        const plist = renderPanelDaemonPlist({ launcherPath, dataRoot });
+        const plist = renderPanelDaemonPlist({ launcherPath });
         const p = installLaunchdJob({ runner: new RealLaunchctl(), home: homedir(), jobId: "panel", plist });
         appendLedger({ type: "panel-daemon-installed", detail: `port ${port}`, autonomyLevel: "OPERATOR", payload: { plist: p } }, now);
         console.log(`panel daemon loaded: ${p}`);
-        console.log(`panel: http://127.0.0.1:${port}/?token=${resolvePanelToken(dataRoot)}`);
+        console.log(`panel: http://127.0.0.1:${port}/?token=${resolvePanelToken()}`);
       });
     });
 

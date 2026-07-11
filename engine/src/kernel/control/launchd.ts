@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { daemonLogBase } from "./paths.js";
 
 // Returns the compiled-JS program/entry for a launchd ProgramArguments array.
 // Using the compiled .js means launchd fires `node dist/cli/janus.js` — no tsx
@@ -112,11 +113,11 @@ export function renderPanelLauncherScript(args: {
 // resolved inside the script at fire time (see renderPanelLauncherScript), not
 // baked in here at install time.
 export function renderPanelDaemonPlist(args: {
-  launcherPath: string; dataRoot: string;
+  launcherPath: string;
 }): string {
   const argv = ["/bin/sh", args.launcherPath];
   const argLines = argv.map((a) => `    <string>${a}</string>`).join("\n");
-  const logBase = join(args.dataRoot, "control", "panel.daemon");
+  const logBase = daemonLogBase();
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
