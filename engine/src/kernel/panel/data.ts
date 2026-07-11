@@ -70,7 +70,7 @@ export async function gatherPanelData(dataRoot: string, now: string, realm: Real
   });
 
   return {
-    killswitch: { paused: isPaused(dataRoot), reason: pauseReason(dataRoot) },
+    killswitch: { paused: isPaused(), reason: pauseReason() },
     budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap, costUSD: spend.costUSD },
     coverage,
     proposals,

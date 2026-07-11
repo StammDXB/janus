@@ -27,7 +27,7 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
       const now = clock();
 
       // 1. Killswitch — hard abort BEFORE any spend.
-      assertNotPaused(dataRoot);
+      assertNotPaused();
 
       // 2. Budget — fail safe: refuse rather than overspend.
       const day = dayKey(now);

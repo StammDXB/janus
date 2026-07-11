@@ -39,7 +39,7 @@ describe("runPanelAction", () => {
       now: NOW, llm, auditorLlm,
     });
     expect(res.ok).toBe(true);
-    expect(isPaused(dataRoot)).toBe(true);
+    expect(isPaused()).toBe(true);
     const ledger = readLedger();
     const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "pause");
     expect(entry).toBeDefined();
@@ -54,14 +54,14 @@ describe("runPanelAction", () => {
       dataRoot, realm, repoRoot, baselinePath,
       name: "pause", args: {}, now: NOW, llm, auditorLlm,
     });
-    expect(isPaused(dataRoot)).toBe(true);
+    expect(isPaused()).toBe(true);
 
     const res = await runPanelAction({
       dataRoot, realm, repoRoot, baselinePath,
       name: "resume", args: {}, now: NOW, llm, auditorLlm,
     });
     expect(res.ok).toBe(true);
-    expect(isPaused(dataRoot)).toBe(false);
+    expect(isPaused()).toBe(false);
     const ledger = readLedger();
     const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "resume");
     expect(entry).toBeDefined();

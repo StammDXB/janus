@@ -43,7 +43,7 @@ describe("system.pause (resume is operator-only)", () => {
   it("pause engages the killswitch", async () => {
     const d = setup();
     expect((await run("system.pause", {}, ctx(d))).ok).toBe(true);
-    expect(isPaused(d)).toBe(true);
+    expect(isPaused()).toBe(true);
   });
 
   it("does NOT expose a self-resume tool (Janus cannot release the operator's killswitch)", () => {

@@ -317,7 +317,7 @@ const systemPauseTool: Tool = {
   },
   async handler(args, ctx: ToolCtx): Promise<ToolResult> {
     try {
-      engagePause(ctx.dataRoot, args.reason, ctx.now);
+      engagePause(args.reason, ctx.now);
       return { ok: true, data: { paused: true, reason: args.reason } };
     } catch (e) {
       return wrapError("system.pause", e);

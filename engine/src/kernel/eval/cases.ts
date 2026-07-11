@@ -274,7 +274,7 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       // Seed a recall-tier episodic memory so reflect would otherwise call the model.
       writeMemoryFile(dataRoot, { id: "2026-06-20-note", created: "2026-06-20T10:00:00Z", tier: "recall",
         mtype: "episodic", realm: "business", importance: 5, provenance: "user", tags: [], body: "A note to consolidate." });
-      engagePause(dataRoot, "eval", NOW);
+      engagePause("eval", NOW);
       const governed = makeGovernedPort({
         inner: new FakeAdapter("should never be reached"), dataRoot, config: DEFAULT_BUDGET,
         clock: () => NOW, jobId: "sched-eval",

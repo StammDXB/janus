@@ -24,11 +24,11 @@ describe("control CLI commands", () => {
 
   it("pause engages the killswitch and ledgers it; resume clears it", async () => {
     await run(["pause", "manual stop", "--data", dir]);
-    expect(isPaused(dir)).toBe(true);
+    expect(isPaused()).toBe(true);
     expect(readLedger().some((e) => e.type === "pause")).toBe(true);
 
     await run(["resume", "--data", dir]);
-    expect(isPaused(dir)).toBe(false);
+    expect(isPaused()).toBe(false);
     expect(readLedger().some((e) => e.type === "resume")).toBe(true);
   });
 
@@ -46,7 +46,7 @@ describe("control CLI commands", () => {
   });
 
   it("remember routes through the GovernedPort — a paused system aborts before any model call", async () => {
-    engagePause(dir, "halt", "2026-06-22T10:00:00Z");
+    engagePause("halt", "2026-06-22T10:00:00Z");
     await expect(
       run(["remember", "a clean fact about acme", "--realm", "business", "--data", dir]),
     ).rejects.toThrow(/pause|killswitch/i);

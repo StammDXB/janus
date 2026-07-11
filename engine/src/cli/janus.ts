@@ -437,7 +437,7 @@ export function buildProgram(): Command {
     .action((reasonParts: string[], opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const reason = reasonParts.join(" ") || "operator pause";
-      engagePause(dataRoot, reason, new Date().toISOString());
+      engagePause(reason, new Date().toISOString());
       console.log(`paused: ${reason}`);
     });
 
@@ -445,8 +445,8 @@ export function buildProgram(): Command {
     .option("--data <path>", "data root")
     .action((opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
-      releasePause(dataRoot, new Date().toISOString());
-      console.log(isPaused(dataRoot) ? "still paused" : "resumed");
+      releasePause(new Date().toISOString());
+      console.log(isPaused() ? "still paused" : "resumed");
     });
 
   program.command("ledger").description("show the autonomy ledger")

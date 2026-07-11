@@ -27,7 +27,7 @@ describe("BC11 lock wiring + read-only-in-degraded", () => {
       dataRoot: dir, realm: "business", body: "Acme renews the contract in Q3 2026",
       mtype: "semantic", provenance: "user", now: NOW, scorer: new StubScorer(9),
     });
-    engagePause(dir, "manual stop", NOW); // degraded: model calls would hard-abort
+    engagePause("manual stop", NOW); // degraded: model calls would hard-abort
     const r = retrieveMemory(dir, "business", "when does Acme renew", NOW); // no model call
     const bodies = [...r.core, ...r.relevant].map((x) => x.body);
     expect(bodies.some((b) => b.includes("Acme"))).toBe(true);

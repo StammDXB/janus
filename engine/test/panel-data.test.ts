@@ -13,7 +13,7 @@ describe("gatherPanelData", () => {
     try {
       initData(d);
       const now = "2026-06-23T12:00:00Z";
-      engagePause(d, "drill", now);
+      engagePause("drill", now);
       const data = await gatherPanelData(d, now);
       expect(data.killswitch.paused).toBe(true);
       expect(data.killswitch.reason).toContain("drill");

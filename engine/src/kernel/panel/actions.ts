@@ -65,7 +65,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
           const reason = typeof actionArgs["reason"] === "string"
             ? actionArgs["reason"]
             : "panel pause";
-          engagePause(dataRoot, reason, now);
+          engagePause(reason, now);
           appendLedger({
             type: "panel-action",
             detail: "pause",
@@ -75,7 +75,7 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
         }
 
         case "resume": {
-          releasePause(dataRoot, now);
+          releasePause(now);
           appendLedger({
             type: "panel-action",
             detail: "resume",

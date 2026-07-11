@@ -61,7 +61,7 @@ describe("BC9+BC8 GovernedPort", () => {
   });
 
   it("hard-aborts with KillswitchEngagedError when paused, before delegating", async () => {
-    engagePause(dir, "stop", NOW);
+    engagePause("stop", NOW);
     const port = makeGovernedPort({ inner: new FakeAdapter("should-not-run"), dataRoot: dir, config: DEFAULT_BUDGET, clock: () => NOW, jobId: "test" });
     await expect(port.complete(req)).rejects.toBeInstanceOf(KillswitchEngagedError);
     // No model-call recorded because the abort precedes delegation.
