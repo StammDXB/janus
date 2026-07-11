@@ -22,6 +22,14 @@
       "type": "ledger-tail",
       "title": "Autonomy ledger",
       "limit": 15
+    },
+    {
+      "type": "autonomy-dial",
+      "title": "Autonomy dial"
+    },
+    {
+      "type": "anticipation-flight-deck",
+      "title": "Flight Deck — what I'm anticipating"
     }
   ]
 }

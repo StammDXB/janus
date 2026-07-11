@@ -50,4 +50,28 @@ describe("panel layout", () => {
       rmSync(d, { recursive: true, force: true });
     }
   });
+
+  // Regression: the committed source-of-truth layout file shadows DEFAULT_LAYOUT at
+  // render time (server-core loadLayout). If it ships a stale subset of the card
+  // catalog, a plain deploy silently drops whatever cards the code default added —
+  // exactly the panel-regression this guards against. The committed file must carry
+  // every card type present in DEFAULT_LAYOUT and validate against the catalog.
+  describe("committed panel.layout.json (source of truth)", () => {
+    const committedPath = join(__dirname, "..", "..", "data", "control", "panel.layout.json");
+
+    it("parses and validates against the fixed catalog", () => {
+      expect(existsSync(committedPath)).toBe(true);
+      const layout = parseLayout(readFileSync(committedPath, "utf8"));
+      expect(validateLayout(layout)).toEqual({ ok: true, errors: [] });
+    });
+
+    it("carries every card type that DEFAULT_LAYOUT ships (no silent card drop on deploy)", () => {
+      const committed = parseLayout(readFileSync(committedPath, "utf8"));
+      const committedTypes = new Set(committed.panels.map((p) => p.type));
+      const missing = DEFAULT_LAYOUT.panels
+        .map((p) => p.type)
+        .filter((t) => !committedTypes.has(t));
+      expect(missing).toEqual([]);
+    });
+  });
 });
