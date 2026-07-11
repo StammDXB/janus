@@ -205,7 +205,7 @@ export function buildGuardedPort(
   const governed = makeGovernedPort({
     inner: routed,
     dataRoot,
-    config: loadControlConfig(dataRoot).budget,
+    config: loadControlConfig().budget,
     clock: () => new Date().toISOString(),
     jobId,
   });
@@ -470,9 +470,8 @@ export function buildProgram(): Command {
 
   program.command("budget").description("show today's spend against the cap")
     .option("--data <path>", "data root")
-    .action((opts) => {
-      const dataRoot = resolveDataRoot({ dataRoot: opts.data });
-      const cfg = loadControlConfig(dataRoot).budget;
+    .action(() => {
+      const cfg = loadControlConfig().budget;
       const day = dayKey(new Date().toISOString());
       const spend = loadDailySpend(day);
       console.log(`budget (${day}): ${spend.calls}/${cfg.dailyCallCap} calls · ${spend.tokens}/${cfg.dailyTokenCap} tokens · $${spend.costUSD.toFixed(4)} · per-job cap ${cfg.perJobCallCap}`);

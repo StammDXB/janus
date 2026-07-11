@@ -53,7 +53,7 @@ export async function proposePanelLayout(args: ProposePanelArgs): Promise<Propos
   //    optimistically grants it the target score, so an INVALID layout regresses → reject.
   const cases = [loadPanelEvalCase(wtData)];
   const candidate: Baseline = { ...loadBaseline(baselinePath), [PANEL_EVAL_CASE_ID]: 1 };
-  const cfg = loadControlConfig(dataRoot);
+  const cfg = loadControlConfig();
   const proposal: Proposal = {
     id: PROPOSAL_ID, intent: "update control panel layout", realm,
     affectedFiles, diff, evalCaseId: PANEL_EVAL_CASE_ID, createdAt: now,
@@ -107,7 +107,7 @@ export async function applyPanelLayout(args: ApplyPanelArgs): Promise<ApplyPanel
   const wtData = join(p.worktreePath, "data");
   const cases = [loadPanelEvalCase(wtData)];
   const candidate: Baseline = { ...loadBaseline(baselinePath), [PANEL_EVAL_CASE_ID]: 1 };
-  const cfg = loadControlConfig(dataRoot);
+  const cfg = loadControlConfig();
 
   // Re-derive the diff from the LIVE worktree so the apply-time gate's safe-class
   // check + auditor reflect the actual staged contents at sign-off (not stale propose-time metadata).

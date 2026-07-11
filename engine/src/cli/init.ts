@@ -1,7 +1,9 @@
 import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { seedRoot } from "../config/paths.js";
 import { seedControlConfig } from "../kernel/control/config.js";
+import { ensureControlHome, configPath } from "../kernel/control/paths.js";
 import { seedVaultsConfig } from "../kernel/corpus/vaults.js";
 import { seedModelPolicy } from "../kernel/model/policy.js";
 import { seedPanelLayout } from "../kernel/panel/layout.js";
@@ -14,13 +16,19 @@ const REALM_DIRS = [
   "memory/personal/core", "memory/personal/recall", "memory/personal/archival",
   "memory/shared/core", "memory/shared/recall", "memory/shared/archival",
   "realms/business", "realms/personal",
-  "control", "control/budget", "control/proposals",
+  "control", "control/proposals",
   "control/credentials/business", "control/credentials/personal",
   "outbox/business", "outbox/personal",
   "integrations/business", "integrations/personal",
   "control/schedule",
   "skills/business", "skills/personal", "scratch",
 ];
+
+// Label for created[]/skipped[] entries that now live outside dataRoot,
+// under the control home (~/.janus/control by default, JANUS_CONTROL_HOME in tests).
+function controlHomeLabel(absPath: string): string {
+  return `~/${relative(homedir(), absPath)}`;
+}
 
 export function initData(dataRoot: string): { created: string[]; skipped: string[] } {
   const created: string[] = [];
@@ -38,8 +46,9 @@ export function initData(dataRoot: string): { created: string[]; skipped: string
     cpSync(join(seed, name), dest);
     created.push(relative(dataRoot, dest));
   }
-  if (seedControlConfig(dataRoot)) created.push("control/config.json");
-  else skipped.push("control/config.json");
+  ensureControlHome();
+  if (seedControlConfig()) created.push(controlHomeLabel(configPath()));
+  else skipped.push(controlHomeLabel(configPath()));
   if (seedPanelLayout(dataRoot)) created.push("control/panel.layout.json");
   else skipped.push("control/panel.layout.json");
   if (seedVaultsConfig(dataRoot)) created.push("control/vaults.json");

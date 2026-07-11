@@ -4,8 +4,9 @@ import { mkdtempSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import {
-  loadControlConfig, seedControlConfig, controlConfigPath, DEFAULT_CONTROL_CONFIG,
+  loadControlConfig, seedControlConfig, DEFAULT_CONTROL_CONFIG,
 } from "../src/kernel/control/config.js";
+import { configPath } from "../src/kernel/control/paths.js";
 import { initData } from "../src/cli/init.js";
 
 describe("BC9 control config", () => {
@@ -13,34 +14,36 @@ describe("BC9 control config", () => {
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "janus-cfg-")); });
 
   it("loads defaults (autoMerge off, conservative caps) when no file exists", () => {
-    const cfg = loadControlConfig(dir);
+    const cfg = loadControlConfig();
     expect(cfg.autoMergeEnabled).toBe(false);
     expect(cfg.budget.dailyCallCap).toBe(300);
     expect(cfg.budget.perJobCallCap).toBe(40);
     expect(cfg.budget.dailyTokenCap).toBe(5_000_000);
   });
 
-  it("seedControlConfig writes the default config once and is idempotent", () => {
-    expect(seedControlConfig(dir)).toBe(true);
-    expect(existsSync(controlConfigPath(dir))).toBe(true);
-    expect(seedControlConfig(dir)).toBe(false); // already present
+  it("seedControlConfig writes the default config once, under JANUS_CONTROL_HOME, and is idempotent", () => {
+    expect(seedControlConfig()).toBe(true);
+    expect(existsSync(configPath())).toBe(true);
+    expect(configPath().startsWith(process.env.JANUS_CONTROL_HOME!)).toBe(true);
+    expect(seedControlConfig()).toBe(false); // already present
   });
 
   it("merges a partial on-disk config over defaults", () => {
-    const p = controlConfigPath(dir);
+    const p = configPath();
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, JSON.stringify({ budget: { dailyCallCap: 150 } }));
-    const cfg = loadControlConfig(dir);
+    const cfg = loadControlConfig();
     expect(cfg.budget.dailyCallCap).toBe(150);     // overridden
     expect(cfg.budget.perJobCallCap).toBe(40);     // default preserved
     expect(cfg.autoMergeEnabled).toBe(false);      // default preserved
   });
 
-  it("initData seeds the control config and control dirs", () => {
+  it("initData seeds the control config under JANUS_CONTROL_HOME, NOT under dataRoot/control/config.json", () => {
     initData(dir);
-    expect(existsSync(controlConfigPath(dir))).toBe(true);
+    expect(existsSync(configPath())).toBe(true);
+    expect(configPath().startsWith(process.env.JANUS_CONTROL_HOME!)).toBe(true);
+    expect(existsSync(join(dir, "control", "config.json"))).toBe(false);
     expect(existsSync(join(dir, "control", "proposals"))).toBe(true);
-    expect(existsSync(join(dir, "control", "budget"))).toBe(true);
   });
 
   it("DEFAULT_CONTROL_CONFIG is PROPOSE-only in Wave 1", () => {

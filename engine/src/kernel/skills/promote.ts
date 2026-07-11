@@ -63,7 +63,7 @@ export async function proposeSkill(args: ProposeSkillArgs): Promise<ProposeSkill
   //    optimistically grants the new case its target score; a failing run regresses → reject.
   const cases = loadSkillEvalCases(dir);
   const candidate: Baseline = { ...loadBaseline(baselinePath), [spec.id]: 1 };
-  const cfg = loadControlConfig(dataRoot);
+  const cfg = loadControlConfig();
   const proposal: Proposal = {
     id: proposalId, intent: `promote skill ${slug}: ${description}`, realm,
     affectedFiles, diff, evalCaseId: spec.id, createdAt: now,
@@ -125,7 +125,7 @@ export async function applySkill(args: ApplySkillArgs): Promise<ApplySkillResult
   const wtSkillDir = join(p.worktreePath, "data", "skills", p.realm, slug);
   const cases = loadSkillEvalCases(wtSkillDir);
   const candidate: Baseline = { ...loadBaseline(baselinePath), [p.evalCaseId]: 1 };
-  const cfg = loadControlConfig(dataRoot);
+  const cfg = loadControlConfig();
 
   // Re-derive the diff from the LIVE worktree so the apply-time gate's safe-class
   // check + auditor reflect the actual staged contents at sign-off (not stale propose-time metadata).
