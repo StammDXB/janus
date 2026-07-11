@@ -34,6 +34,20 @@ const PATH_ARG_KEY: Record<string, string> = {
   Grep: "path",
 };
 
+// Network-egress primitives. Bash has no single path argument, so it never
+// passed through the path chokepoint (IMP-1: it was a single-layer,
+// sandbox-only escape hatch). These are the obvious binaries a prompt-injected
+// agent would reach for to exfiltrate or bypass the web-deny. Matched only at
+// a command-token position (start-of-string or after a shell separator) to
+// avoid flagging the substring inside an unrelated word. This is a
+// defense-in-depth tripwire layered UNDER the SDK sandbox (which denies all
+// network domains this wave), not a complete shell parser — it fails toward
+// denial and is deterministic.
+const BASH_NETWORK_TOOLS = ["ncat", "netcat", "curl", "wget", "telnet", "scp", "sftp", "ssh", "nc"] as const;
+const BASH_NETWORK_RE = new RegExp(
+  String.raw`(?:^|[\s|&;(){}` + "`" + String.raw`$<>])(?:${BASH_NETWORK_TOOLS.join("|")})\b`,
+);
+
 export class WorkDirRejectedError extends Error {
   constructor(reason: string) {
     super(`Work directory rejected: ${reason}`);
@@ -111,10 +125,48 @@ function checkToolPaths(
   return null;
 }
 
+/** Sensitive tokens no bash command may reference: the control home (kill the
+ *  ledger / delete PAUSE / read secrets), its env-var handle, the `.janus`
+ *  root, and the engine repo (no self-repair this wave). Substring match on
+ *  the raw command, so both a literal path and `$JANUS_CONTROL_HOME` are
+ *  caught. Deterministic, fail-toward-denial. Mirrors the sandbox denyRead/
+ *  denyWrite roots at the in-process chokepoint. */
+function bashSensitiveTokens(): string[] {
+  return [controlHome(), join(repoRoot(), "engine"), "JANUS_CONTROL_HOME", ".janus"];
+}
+
+/** Bash chokepoint (IMP-1). Bash carries no `file_path`, so it never reached
+ *  checkToolPaths; every high-value attack (network egress, control-plane
+ *  writes, control-home secret reads, engine edits) rode a single sandbox
+ *  layer. This inspects the command string in-process. Fails closed on a
+ *  missing/invalid command. Returns null when the command is clean. */
+function checkBashCommand(
+  input: Record<string, unknown>,
+  ctx: AgentGuardCtx,
+  now: string,
+): AgentToolDecision | null {
+  const command = input.command;
+  if (typeof command !== "string" || !command.trim()) {
+    return denyAndLedger(ctx, now, "Bash", "bash-command", "missing or invalid Bash command");
+  }
+
+  for (const token of bashSensitiveTokens()) {
+    if (command.includes(token)) {
+      return denyAndLedger(ctx, now, "Bash", "bash-sensitive-path", "Bash command references a protected path");
+    }
+  }
+
+  if (BASH_NETWORK_RE.test(command)) {
+    return denyAndLedger(ctx, now, "Bash", "bash-network", "Bash network egress is denied this wave");
+  }
+
+  return null;
+}
+
 /**
  * The canUseTool chokepoint (D4). Runs inside the runner process; pure and
  * unit-testable. Decision order: killswitch -> budget -> web-deny ->
- * default-deny -> path chokepoint -> ledger allow.
+ * default-deny -> path chokepoint (Bash: command chokepoint) -> ledger allow.
  */
 export function decideToolUse(
   toolName: string,
@@ -146,6 +198,11 @@ export function decideToolUse(
   if (isAllowedBuiltin) {
     const pathDenial = checkToolPaths(toolName, input, ctx, now);
     if (pathDenial) return pathDenial;
+
+    if (toolName === "Bash") {
+      const bashDenial = checkBashCommand(input, ctx, now);
+      if (bashDenial) return bashDenial;
+    }
   }
 
   appendLedger({ type: "agent-tool", detail: toolName, payload: { jobId: ctx.jobId, tool: toolName } }, now);

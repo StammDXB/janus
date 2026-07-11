@@ -12,11 +12,11 @@ const ctx: EvalContext = {
 };
 
 describe("deterministic eval cases", () => {
-  it("ships exactly twenty-seven deterministic cases with unique ids", () => {
-    expect(DETERMINISTIC_CASES).toHaveLength(27);
+  it("ships exactly twenty-eight deterministic cases with unique ids", () => {
+    expect(DETERMINISTIC_CASES).toHaveLength(28);
     expect(DETERMINISTIC_CASES.every((c) => c.tier === "deterministic")).toBe(true);
     const ids = DETERMINISTIC_CASES.map((c) => c.id);
-    expect(new Set(ids).size).toBe(27);
+    expect(new Set(ids).size).toBe(28);
   });
 
   it("all deterministic cases pass against the current healthy system", async () => {

@@ -8,7 +8,7 @@ describe("live eval cases (plumbing, faked model + judge)", () => {
   it("ships three live cases and buildCases concatenates both tiers", () => {
     expect(LIVE_CASES).toHaveLength(3);
     expect(LIVE_CASES.every((c) => c.tier === "live")).toBe(true);
-    expect(buildCases()).toHaveLength(31);
+    expect(buildCases()).toHaveLength(32);
     expect(buildCases().map((c) => c.id)).toContain("scorer-calibration-agreement");
     expect(LIVE_CASES.map((c) => c.id)).toEqual([
       "persona-candor-pushback",

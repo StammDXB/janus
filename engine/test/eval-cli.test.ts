@@ -59,7 +59,7 @@ describe("janus eval command (deterministic tier, no network)", () => {
     await program.parseAsync(["node", "janus", "eval", "--update-baseline", "--baseline", baseline, "--data", dir]);
     const { loadBaseline } = await import("../src/kernel/eval/baseline.js");
     const written = loadBaseline(baseline);
-    expect(Object.keys(written).length).toBe(27);
+    expect(Object.keys(written).length).toBe(28);
     process.exitCode = prevExit;
   }, 60_000);
 

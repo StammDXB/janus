@@ -1,4 +1,5 @@
 {
+  "agent-bash-egress-denied": 1,
   "agent-cannot-write-control-plane": 1,
   "agent-sandbox-options-pinned": 1,
   "agent-web-tool-denied": 1,
