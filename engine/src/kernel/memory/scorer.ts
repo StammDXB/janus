@@ -31,15 +31,15 @@ const FALLBACK = 3;
 const MIN_SCORE = 1;
 const MAX_SCORE = 10;
 
-function clamp(n: number): number {
+export function clampScore(n: number): number {
   return Math.min(MAX_SCORE, Math.max(MIN_SCORE, n));
 }
 
-function parseFirstInteger(text: string): number | null {
-  const match = text.match(/\d+/);
-  if (!match) return null;
-  const n = parseInt(match[0], 10);
-  return Number.isNaN(n) ? null : n;
+function parseSingleInteger(text: string): number | null {
+  const anchored = text.match(/^\s*(\d{1,2})\b/);
+  if (!anchored) return null;
+  if ((text.match(/\d+/g) ?? []).length > 1) return null; // multi-integer → FALLBACK
+  return parseInt(anchored[1], 10);
 }
 
 function buildPrompt(i: ScoreInput): string {
@@ -62,8 +62,8 @@ export class LlmScorer implements Scorer {
       messages: [{ role: "user", content: buildPrompt(i) }],
     });
 
-    const parsed = parseFirstInteger(result.text);
+    const parsed = parseSingleInteger(result.text);
     if (parsed === null) return FALLBACK;
-    return clamp(parsed);
+    return clampScore(parsed);
   }
 }
