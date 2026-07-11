@@ -61,7 +61,10 @@ function buildCanUseTool(ctx: AgentGuardCtx, emit: EmitFn): CanUseTool {
     if (decision.behavior === "deny") {
       return { behavior: "deny", message: decision.message, interrupt: decision.interrupt };
     }
-    return { behavior: "allow" };
+    // The SDK permission protocol requires an allow response to echo the tool
+    // input back as updatedInput; a bare {behavior:"allow"} is rejected as a
+    // malformed permission request for write-capable tools (Write/Edit/Bash).
+    return { behavior: "allow", updatedInput: input as Record<string, unknown> };
   };
 }
 

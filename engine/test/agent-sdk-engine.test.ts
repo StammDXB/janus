@@ -164,6 +164,23 @@ describe("agent/sdk-engine.ts — run(spec, emit, onCommand)", () => {
     );
   });
 
+  it("canUseTool allow echoes the tool input back as updatedInput (SDK rejects a bare allow as malformed)", async () => {
+    mockQuery.mockReturnValue(makeQuerySession([successMessage()]) as never);
+
+    const events: AgentEvent[] = [];
+    await run(makeSpec(), (e) => events.push(e), () => {});
+
+    const call = mockQuery.mock.calls[0][0] as {
+      options: { canUseTool: (name: string, input: unknown, opts: unknown) => Promise<unknown> };
+    };
+    const input = { file_path: "/tmp/w/notes.md", content: "hello" };
+    const decision = await call.options.canUseTool("Write", input, {
+      toolUseID: "tu-2",
+      signal: new AbortController().signal,
+    });
+    expect(decision).toEqual({ behavior: "allow", updatedInput: input });
+  });
+
   it("wires onCommand('interrupt') to session.interrupt()", async () => {
     const session = makeQuerySession([successMessage()]);
     mockQuery.mockReturnValue(session as never);
