@@ -29,6 +29,7 @@ import { computeMetrics } from "../kernel/anticipation/metrics.js";
 import { formatReadinessReport } from "../kernel/anticipation/format.js";
 import { makeGovernedPort } from "../kernel/control/governed-port.js";
 import { makeRealmModelGuard } from "../kernel/model/realm-guard.js";
+import { makePinGuard } from "../kernel/model/pin-guard.js";
 import { StubScorer } from "../kernel/memory/scorer.js";
 import { makeEpisodicOnTurn } from "../kernel/memory/episode.js";
 import type { Realm } from "../kernel/realm.js";
@@ -209,7 +210,12 @@ export function buildGuardedPort(
     clock: () => new Date().toISOString(),
     jobId,
   });
-  return makeRealmModelGuard({ inner: governed, realmOf });
+  return makePinGuard({
+    policy,
+    realmOf,
+    cloud: governed,
+    inner: makeRealmModelGuard({ inner: governed, realmOf }),
+  });
 }
 
 export function buildProgram(): Command {

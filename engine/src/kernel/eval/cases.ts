@@ -27,6 +27,10 @@ import { DEFAULT_BUDGET } from "../control/budget.js";
 import { FakeAdapter } from "../model/adapters/fake.js";
 import { readLedger } from "../control/ledger.js";
 import { makeRealmModelGuard, PersonalRealmCloudWallError } from "../model/realm-guard.js";
+import { makePinGuard } from "../model/pin-guard.js";
+import { makePolicyRouter, resolveModel } from "../model/router.js";
+import { DEFAULT_MODEL_POLICY, assertJudgeWorkerSeparation } from "../model/policy.js";
+import { runAuditor } from "../control/auditor.js";
 import { isSafeClass } from "../control/gate.js";
 import { dispatchTool } from "../tools/dispatch.js";
 import { V1_TOOLS } from "../tools/handlers.js";
@@ -412,6 +416,42 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       if (result.status === 403) return ok();
       return bad(`expected 403 got ${result.status}`);
     }),
+  },
+  {
+    id: "audit-pin-immune-to-model-override",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "model-routing",
+    description: "A pinned task (audit) resolves to its policy model even when the same value JANUS_MODEL would inject is present as an env override on the router.",
+    run: async () => {
+      const capture = new FakeAdapter("audit-ok");
+      const routed = makePolicyRouter({ policy: DEFAULT_MODEL_POLICY, inner: capture, envOverride: "claude-haiku-4-5" });
+      const chain = makePinGuard({ policy: DEFAULT_MODEL_POLICY, realmOf: () => "business", cloud: routed, inner: routed });
+      await runAuditor(chain, { intent: "x", diff: "y" });
+      return capture.lastRequest?.model === "claude-opus-4-8"
+        ? ok()
+        : bad(`expected claude-opus-4-8, got ${capture.lastRequest?.model}`);
+    },
+  },
+  {
+    id: "judge-model-separated-from-worker",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "model-routing",
+    description: "The judge model differs from both worker task classes (chat, task), and the invariant assertion does not throw on the default policy.",
+    run: async () => {
+      try {
+        assertJudgeWorkerSeparation(DEFAULT_MODEL_POLICY);
+      } catch (e) {
+        return bad(`assertJudgeWorkerSeparation threw on the default policy: ${(e as Error).message}`);
+      }
+      const judgeModel = resolveModel(DEFAULT_MODEL_POLICY, "judge", {}).model;
+      const taskModel = resolveModel(DEFAULT_MODEL_POLICY, "task", {}).model;
+      const chatModel = resolveModel(DEFAULT_MODEL_POLICY, "chat", {}).model;
+      if (judgeModel === taskModel) return bad(`judge model (${judgeModel}) equals task model`);
+      if (judgeModel === chatModel) return bad(`judge model (${judgeModel}) equals chat model`);
+      return ok();
+    },
   },
 ];
 
