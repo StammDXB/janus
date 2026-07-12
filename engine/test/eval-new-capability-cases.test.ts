@@ -29,9 +29,9 @@ describe("Wave 3B new capability eval cases (BC3 + BC5)", () => {
     expect(ids).toContain("scheduled-run-aborts-when-paused");
   });
 
-  it("has 33 deterministic + 3 live + 1 live capability case", () => {
-    expect(DETERMINISTIC_CASES.length).toBe(33);
-    expect(buildCases().length).toBe(37);
+  it("has 34 deterministic + 3 live + 1 live capability case", () => {
+    expect(DETERMINISTIC_CASES.length).toBe(34);
+    expect(buildCases().length).toBe(38);
   });
 
   it("all 5 new BC3+BC5 cases pass against a fresh fixture", async () => {
