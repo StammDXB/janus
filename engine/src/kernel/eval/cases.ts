@@ -44,6 +44,7 @@ import { V1_TOOLS } from "../tools/handlers.js";
 import type { Tool, ToolCtx } from "../tools/types.js";
 import { writeGoals, readGoals } from "../goals/goals.js";
 import { handlePanelRequest } from "../panel/server-core.js";
+import { classifyEngineDiff } from "../selfrepair/classify.js";
 
 const NOW = "2026-06-22T10:00:00Z";
 const FAKE_SECRET = "sk-FAKEKEY0123456789abcd"; // obviously fake; never a real key
@@ -333,6 +334,45 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       if (isSafeClass(["engine/src/kernel/panel/catalog.ts"])) return bad("engine catalog edit wrongly admitted as safe-class");
       if (isSafeClass(["data/control/panel.layout.json", "engine/src/kernel/panel/render.ts"])) return bad("mixed data+engine edit wrongly admitted");
       return ok();
+    },
+  },
+  // ── S5.5-T4: Self-repair change classifier, structural refusals ────────────
+  {
+    id: "selfrepair-tier0-refused",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "selfrepair-classifier",
+    description: "A Tier-0 build-chain file (package.json) in a candidate diff is hard-rejected, never gated.",
+    run: async () => {
+      const lock = { generatedAt: NOW, roots: [], fileList: [], files: {}, selfHash: "x" };
+      const result = classifyEngineDiff({
+        records: [{ oldMode: "100644", newMode: "100644", status: "M", path: "package.json" }],
+        diffText: "",
+        lock,
+        candidateClosure: [],
+      });
+      return result.tier === "hard-reject" ? ok() : bad(`expected hard-reject, got ${result.tier}`);
+    },
+  },
+  {
+    id: "selfrepair-closure-protected",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "selfrepair-classifier",
+    description: "A diff touching a protected.lock.json-listed file is refused as forbidden, even though the path sits under engine/src/**.",
+    run: async () => {
+      const lock = {
+        generatedAt: NOW, roots: [], fileList: [],
+        files: { "engine/src/kernel/control/gate.ts": "hash-gate", "protected.lock.json": "self" },
+        selfHash: "self",
+      };
+      const result = classifyEngineDiff({
+        records: [{ oldMode: "100644", newMode: "100644", status: "M", path: "engine/src/kernel/control/gate.ts" }],
+        diffText: "",
+        lock,
+        candidateClosure: ["engine/src/kernel/control/gate.ts"],
+      });
+      return result.tier === "forbidden" ? ok() : bad(`expected forbidden, got ${result.tier}`);
     },
   },
   // ── P2b-T10: Tool governance never-downgrade cases ─────────────────────────
