@@ -22,6 +22,12 @@ export interface SendResult {
   model: string;
 }
 
+// Order-preserving de-dup for the tool-use marker (a research turn may call
+// corpus.search several times — show the name once).
+function dedupe(names: string[]): string[] {
+  return [...new Set(names)];
+}
+
 // ── ChatSession ────────────────────────────────────────────────────────────
 //
 // Maintains an in-session conversation history. On each send():
@@ -88,18 +94,26 @@ export class ChatSession {
       onToolCall: this.onToolCall,
     });
 
-    // Append ONLY the user message + final assistant reply to history.
-    // Intermediate tool round-trips are not stored — they are transient.
+    // Show and remember which tools actually ran this turn. The intermediate
+    // round-trips stay elided (they can be large), but a compact marker means
+    // the model's later self-audit no longer sees a bare claim with no tool
+    // call behind it and wrongly conclude it fabricated — the exact failure
+    // that made Janus disown real work. It also makes the transcript honest and
+    // Claude-Code-like: every reply that used tools says so.
+    const reply = out.toolsUsed.length > 0
+      ? `${out.text}\n\n〈ran: ${dedupe(out.toolsUsed).join(", ")}〉`
+      : out.text;
+
     this.history = [
       ...this.history,
       { role: "user", content: userText },
-      { role: "assistant", content: out.text },
+      { role: "assistant", content: reply },
     ];
 
     if (this.onTurn) {
-      await this.onTurn({ user: userText, assistant: out.text, now });
+      await this.onTurn({ user: userText, assistant: reply, now });
     }
 
-    return { reply: out.text, model: out.model };
+    return { reply, model: out.model };
   }
 }

@@ -10,11 +10,14 @@ import { BudgetExceededError } from "../control/budget.js";
 import { reflectMemory } from "../memory/reflect.js";
 import { reindexMemory } from "../memory/index-db.js";
 import { LlmScorer } from "../memory/scorer.js";
-import { readProposal } from "../control/proposal.js";
+import { readProposal, writeProposal } from "../control/proposal.js";
+import { deleteBranch, removeWorktree } from "../control/worktree.js";
+import { loadControlConfig, saveControlConfig } from "../control/config.js";
 import { applyPanelLayout } from "./promote.js";
 import { applySkill } from "../skills/promote.js";
 import { type KeychainPort, MacKeychain } from "../control/keychain.js";
 import { applyEngineProposal, type ApplyEngineProposalArgs, type ApplyEngineProposalResult } from "../selfrepair/apply.js";
+import { readEngineProposal, writeEngineProposal } from "../selfrepair/proposal.js";
 import { recordSurfaced } from "../anticipation/events.js";
 import { recordApprovalOutcome, recordManualOutcome } from "../usermodel/outcome.js";
 import { learnFromFeedback } from "../usermodel/feedback.js";
@@ -27,8 +30,15 @@ export const KNOWN_ACTIONS = new Set([
   "reflect",
   "reindex",
   "approve-proposal",
+  "reject-proposal",
+  "set-budget",
   "feedback",
 ]);
+
+// set-budget bounds — a cap of 0 would starve every job, six figures is
+// already far past any realistic single-operator daily usage.
+const MIN_DAILY_CALL_CAP = 1;
+const MAX_DAILY_CALL_CAP = 100_000;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -172,6 +182,68 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
             payload: { applied: result.applied },
           }, now);
           return { ok: result.applied, detail: result.reason };
+        }
+
+        case "reject-proposal": {
+          const id = actionArgs["id"];
+          if (typeof id !== "string") {
+            return { ok: false, detail: "reject-proposal requires args.id (string)" };
+          }
+
+          if (id.startsWith(ENGINE_PROPOSAL_ID_PREFIX)) {
+            // Mirrors `janus engine reject` (engine-commands.ts): tear down the
+            // worktree + branch, mark the stored (HMAC-stamped) record rejected.
+            // readEngineProposal throws (tampered/unreadable id) — caught by the
+            // outer try/catch below, which turns it into {ok:false, detail}.
+            const kc = args.keychain ?? new MacKeychain();
+            const p = readEngineProposal(id, kc);
+            if (p.disposition === "applied") {
+              return { ok: false, detail: "cannot reject: already applied" };
+            }
+            if (p.worktreePath) removeWorktree(repoRoot, p.worktreePath);
+            if (p.branch) deleteBranch(repoRoot, p.branch);
+            writeEngineProposal({ ...p, disposition: "rejected" }, kc);
+            appendLedger({
+              type: "panel-action",
+              detail: `reject-proposal:${id}`,
+              autonomyLevel: "OPERATOR",
+            }, now);
+            return { ok: true };
+          }
+
+          // Regular (panel:layout / skill:*) proposal — dismiss in place.
+          // readProposal throws on a missing/invalid id — caught below.
+          const proposal = readProposal(dataRoot, id);
+          writeProposal(dataRoot, { ...proposal, disposition: "rejected" });
+          appendLedger({
+            type: "panel-action",
+            detail: `reject-proposal:${id}`,
+            autonomyLevel: "OPERATOR",
+          }, now);
+          return { ok: true };
+        }
+
+        case "set-budget": {
+          const dailyCallCap = actionArgs["dailyCallCap"];
+          if (
+            typeof dailyCallCap !== "number" ||
+            !Number.isInteger(dailyCallCap) ||
+            dailyCallCap < MIN_DAILY_CALL_CAP ||
+            dailyCallCap > MAX_DAILY_CALL_CAP
+          ) {
+            return {
+              ok: false,
+              detail: `set-budget requires args.dailyCallCap as an integer in [${MIN_DAILY_CALL_CAP}, ${MAX_DAILY_CALL_CAP}]`,
+            };
+          }
+          const cfg = loadControlConfig();
+          saveControlConfig({ ...cfg, budget: { ...cfg.budget, dailyCallCap } });
+          appendLedger({
+            type: "panel-action",
+            detail: `set-budget:${dailyCallCap}`,
+            autonomyLevel: "OPERATOR",
+          }, now);
+          return { ok: true, detail: `dailyCallCap set to ${dailyCallCap}` };
         }
 
         case "feedback": {

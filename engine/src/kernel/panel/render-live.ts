@@ -23,11 +23,18 @@ function renderKillswitch(d: PanelData, title: string): string {
 
 function renderBudget(d: PanelData, title: string): string {
   const b = d.budget;
+  // Daily call cap control: ±50, floored at 1 so a click never proposes a
+  // non-positive cap (set-budget's own validation would refuse it anyway).
+  const capDown = Math.max(1, b.callCap - 50);
+  const capUp = b.callCap + 50;
   return card(
     title,
     `<p class="big">${b.calls} / ${b.callCap} calls</p>` +
       `<p class="muted">${b.tokens} / ${b.tokenCap} tokens · ${escapeHtml(b.day)}</p>` +
-      `<p class="muted">$${b.costUSD.toFixed(4)} today (real)</p>`,
+      `<p class="muted">$${b.costUSD.toFixed(4)} today (real)</p>` +
+      `<p>Daily call cap: <b>${b.callCap}</b> ` +
+      `<button data-action="set-budget" data-cap="${capDown}">− 50</button> ` +
+      `<button data-action="set-budget" data-cap="${capUp}">＋ 50</button></p>`,
   );
 }
 
@@ -73,7 +80,8 @@ function renderEngineProposalRow(p: EngineProposalCard): string {
   }
   const action = p.disposition === "applied"
     ? `<span class="ok">✓ applied</span>`
-    : `<button data-action="approve-proposal" data-id="${escapeHtml(p.id)}" data-diff-sha="${escapeHtml(p.diffSha256 ?? "")}">Approve</button>`;
+    : `<button data-action="approve-proposal" data-id="${escapeHtml(p.id)}" data-diff-sha="${escapeHtml(p.diffSha256 ?? "")}">Approve</button>` +
+      ` <button data-action="reject-proposal" data-id="${escapeHtml(p.id)}">Reject</button>`;
   const tryIt = p.candidateUrl
     ? ` <a href="${escapeHtml(p.candidateUrl)}" target="_blank" rel="noopener">Try it →</a>`
     : "";
@@ -87,7 +95,10 @@ function renderProposals(d: PanelData, title: string): string {
   const engineRows = (d.engineProposals ?? []).map(renderEngineProposalRow);
   if (d.proposals.length === 0 && engineRows.length === 0) return card(title, `<p class="muted">(empty)</p>`);
   const rows = d.proposals.map((p) => {
-    return `<li><code>${escapeHtml(p.id)}</code> — ${escapeHtml(p.intent)} <span class="tag">${escapeHtml(p.disposition)}</span> ${proposalAction(p.disposition, p.id)}</li>`;
+    // Reject shows unconditionally, unlike proposalAction's Approve — even a
+    // must-propose/needs-review card is still rejectable, never a dead-only "awaiting review".
+    const reject = `<button data-action="reject-proposal" data-id="${escapeHtml(p.id)}">Reject</button>`;
+    return `<li><code>${escapeHtml(p.id)}</code> — ${escapeHtml(p.intent)} <span class="tag">${escapeHtml(p.disposition)}</span> ${proposalAction(p.disposition, p.id)} ${reject}</li>`;
   }).join("") + engineRows.join("");
   return card(title, `<ul>${rows}</ul>`);
 }

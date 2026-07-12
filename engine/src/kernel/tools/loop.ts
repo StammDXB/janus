@@ -31,11 +31,16 @@ export async function runToolLoop(args: {
   // feed's only hook into the real governed loop (D3). Optional: the loop
   // behaves identically when omitted.
   onToolCall?: (name: string) => void;
-}): Promise<{ text: string; model: string }> {
+}): Promise<{ text: string; model: string; toolsUsed: string[] }> {
   const { llm, system, tools, ctx, task, onToolCall } = args;
   const maxRounds = args.maxRounds ?? 6;
   let msgs: Message[] = [...args.messages];
   let lastModel = "unknown";
+  // The tools actually dispatched this turn. Returned so the caller can persist
+  // a marker in the thread — the model's later self-audit otherwise sees a
+  // transcript with the tool round-trips elided and wrongly concludes it
+  // fabricated the result (it did not).
+  const toolsUsed: string[] = [];
 
   for (let round = 0; round < maxRounds; round++) {
     const res = await llm.complete({ system, messages: msgs, task });
@@ -48,12 +53,13 @@ export async function runToolLoop(args: {
       const text = res.text.trim() === ""
         ? "(I don't have a reply for that one. Ask me again or rephrase.)"
         : res.text;
-      return { text, model: res.model };
+      return { text, model: res.model, toolsUsed };
     }
 
     // Dispatch the tool (governed: unknown/gated/error are all ToolResult values,
     // never thrown) and feed the result back as a user message.
     onToolCall?.(req.tool);
+    toolsUsed.push(req.tool);
     const result = await dispatchTool(req, tools, ctx);
 
     msgs = [
@@ -74,12 +80,13 @@ export async function runToolLoop(args: {
     task,
   });
   if (parseToolRequest(finalRes.text) === null && finalRes.text.trim() !== "") {
-    return { text: finalRes.text, model: finalRes.model };
+    return { text: finalRes.text, model: finalRes.model, toolsUsed };
   }
 
   // The model would not stop asking for tools — return gracefully, never throw.
   return {
     text: "(tool budget exhausted — partial: I attempted too many tool steps. Please narrow the request.)",
     model: finalRes.model || lastModel,
+    toolsUsed,
   };
 }

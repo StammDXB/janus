@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T17:47:12.397Z",
+  "generatedAt": "2026-07-12T18:22:51.425Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -45,7 +45,7 @@
     "engine/src/kernel/anticipation/events.ts": "63d192edbab133097ea2f1900c68dfe8b01ed0d15bc94aa3fc3c2ef56ceffb7b",
     "engine/src/kernel/anticipation/metrics.ts": "1ffbfd99b4c2903dda7e42159ddac8f6f77995f30de3692c3565764916a2d2fa",
     "engine/src/kernel/chat-store.ts": "d80d7fe31f1e944c5bbe6c644af782015846763d82f25fc263f52da6f91c8eda",
-    "engine/src/kernel/chat.ts": "11071e6ffe1e0d2b9c0bdcc6766eddf1ce7ab43a8a0afdf6f61f14e901bf697e",
+    "engine/src/kernel/chat.ts": "4f74daf415a3984419796dad50d3f5fdcba631912b454cf115d4f5bf53d5ffe1",
     "engine/src/kernel/control/agent-guard.ts": "b800ac415af250af34408cdbf583d48ffff0e523c88012ab3e7b6bcdc67d4743",
     "engine/src/kernel/control/auditor.ts": "286856e59e92414ba84e524e5974d8eb265ea47d8d5c572ca2762ca7aa5dd266",
     "engine/src/kernel/control/budget.ts": "7ce57f4005b62871620f9b72fad2450aaa7caa9b8bd84ade891441238c06d3e7",
@@ -103,12 +103,12 @@
     "engine/src/kernel/observe/miner.ts": "359afa9fc6bf3997715f6146d13891ad3c2f913361c9a854f87e2a7e966eeb23",
     "engine/src/kernel/observe/observe-job.ts": "64f7d69d3ce7ec3a64fc8284c9709a707bba22682c13359b4059c83d8449886a",
     "engine/src/kernel/onboarding/profile.ts": "d783e93353d2569f9fcbaf732edd7bcc89adbd282e6eccbe6e2be3bb3fda84c1",
-    "engine/src/kernel/panel/actions.ts": "7b0970a2488a208e8e55215f13ff1441594e9185eb8f1ca30ffc71b1e3127880",
+    "engine/src/kernel/panel/actions.ts": "6a6773e699c0f3c27f5d8ba6fac8e8842222e1728a3d60acc45074777156010a",
     "engine/src/kernel/panel/catalog.ts": "dd79adbb83e0763b9d132fc84903050e74a40e9506da1fe7cc11e25ce95e95a0",
     "engine/src/kernel/panel/layout.ts": "5a01b72385026f34195fc4bdd77705ffcb30c17a5058cd85db1f64e8e00ec48f",
     "engine/src/kernel/panel/server-core.ts": "b9e52d53ae4e7472d86214aaf794dc29b3bf7fed879fcd1d1c6290fab027c302",
     "engine/src/kernel/panel/token.ts": "639631624ad139fbcdd6d6c1e31d57465d60be40eb773b2810b2564fdbdab82c",
-    "engine/src/kernel/prompt.ts": "46bbe115ca9cc4e79abee2360d5009c14566cd615bbce15cc6121fe6ef09f2de",
+    "engine/src/kernel/prompt.ts": "c8f076e24bf9288aefc7bdfce376752d797fcdc8571ba20245e9410520321ebf",
     "engine/src/kernel/realm.ts": "1541286f7f11359a09e001ddf24049e2ccdcdd9082c65e1c6af666ab8c3759e2",
     "engine/src/kernel/selfrepair/apply.ts": "a8a4dd9c4fe4289fa08da6f3e968a9e995f260775627151878128f1fef3ba395",
     "engine/src/kernel/selfrepair/classify.ts": "c476acefc39eb5cd5cdb87facf4e99c37dd9338f74cd78e9f7d0e5d0f525f5cb",
@@ -127,7 +127,7 @@
     "engine/src/kernel/tools/corpus-tools.ts": "b5a3d93c221f38fe361e5f6c6b9c200bb4cd448b0b51510d3502fcb077e44694",
     "engine/src/kernel/tools/dispatch.ts": "ab7f5b339719e3880314840a7c35545113ba03f46d761b36cd0f1190ebdbb62f",
     "engine/src/kernel/tools/handlers.ts": "a297979cdace896cc60d7cd913e10fc6e7cce4d792fd624d5fcd28e5216e7dc2",
-    "engine/src/kernel/tools/loop.ts": "ab8799e095e5cee2dbabf0bf3af91ab44acb165d36db48c21ae4ad130c34d0cd",
+    "engine/src/kernel/tools/loop.ts": "303105677a2a94135d39a2db11a5093167ec3040db8a30a8603ed279c1409c2f",
     "engine/src/kernel/tools/parse.ts": "4ebd15a3c4923075384d99a2afbfb770f1405f60cc43352da0d97c1818fd50de",
     "engine/src/kernel/tools/registry.ts": "58f365b786903658511e2ad7922e9a31a299a70859cb3d92cbd600ca8ad727b8",
     "engine/src/kernel/tools/types.ts": "cb33ff4f4d800993d88f6a51c7eaed2b64b9b16552e7d6734463baa2ed2d25ca",
@@ -141,7 +141,7 @@
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
     "engine/src/kernel/web/allowlist.ts": "31fa232c25c4d1115e784914f09d475428a600b5bfe5963bc4413a6d42c4d250",
     "engine/src/kernel/web/fetch.ts": "5400fc0b7c0f4c1550cd73e27fbe0b2e5b6a8b1218f2fe0ea335b59763117b15",
-    "protected.lock.json": "ff94a5dc60e9c52e04fd1e49e88a2902e34dea2db865e6d772688b42a181e38c"
+    "protected.lock.json": "5b6bb09704f2867f6284648167b04b720d9d8f6554b400584b6c510a7c5662b3"
   },
-  "selfHash": "ff94a5dc60e9c52e04fd1e49e88a2902e34dea2db865e6d772688b42a181e38c"
+  "selfHash": "5b6bb09704f2867f6284648167b04b720d9d8f6554b400584b6c510a7c5662b3"
 }
