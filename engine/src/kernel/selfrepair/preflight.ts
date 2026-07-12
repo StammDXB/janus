@@ -93,7 +93,14 @@ export function runPreflight(args: {
   const spend = loadDailySpend(dayKey(now));
   // Real-cost headroom for the WHOLE run, not just "not already over cap":
   // spend so far + what this run is allowed to spend must fit under the cap.
-  checkBudget(cfg.budget, spend, 0); // pins the existing per-job/daily-call/token gates as live, unused result here
+  // Honor the existing per-job/daily-call/token gates (review finding #5): a
+  // repair must not START a fresh agent session when the daily call or token
+  // cap is already blown, even if there is still dollar headroom. Previously the
+  // result was discarded and only the cost-headroom check below could refuse.
+  const budget = checkBudget(cfg.budget, spend, 0);
+  if (!budget.allowed) {
+    refusals.push(`Self-repair blocked by the budget gate: ${budget.reason}.`);
+  }
   if (spend.costUSD + maxBudgetUsd > cfg.budget.dailyCostCapUSD) {
     refusals.push(
       `Not enough budget headroom today ($${spend.costUSD.toFixed(2)} of $${cfg.budget.dailyCostCapUSD.toFixed(2)} used). Try tomorrow or raise the cap.`,

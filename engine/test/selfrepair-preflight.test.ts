@@ -106,6 +106,20 @@ describe("runPreflight", () => {
     expect(result.refusals.some((r) => /budget headroom/.test(r))).toBe(true);
   });
 
+  it("refuses when the daily CALL cap is already reached, even with cost headroom to spare (finding #5)", () => {
+    const day = NOW.slice(0, 10);
+    const p = spendPath(day);
+    mkdirSync(join(p, ".."), { recursive: true });
+    // Daily call cap (300) reached, but cost ($1) is far under the $15 cap — the
+    // cost-headroom check does NOT fire, so only honoring checkBudget's result
+    // catches this. Before the fix the result was discarded and the run proceeded.
+    writeFileSync(p, JSON.stringify({ calls: 300, tokens: 10, costUSD: 1 }));
+    const result = runPreflight({ repoRoot: repo, maxBudgetUsd: 1, now: NOW });
+    expect(result.ok).toBe(false);
+    expect(result.refusals.some((r) => /call cap/.test(r))).toBe(true);
+    expect(result.refusals.some((r) => /budget headroom/.test(r))).toBe(false);
+  });
+
   it("reports multiple failures together (killswitch AND dirty tree)", () => {
     engagePause("multi", NOW);
     writeFileSync(join(repo, "untracked2.txt"), "oops\n");
