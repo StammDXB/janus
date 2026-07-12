@@ -66,10 +66,11 @@ async function handleActionClick(evt) {
   const id = btn.getAttribute("data-id");
   const diffSha = btn.getAttribute("data-diff-sha");
   const cap = btn.getAttribute("data-cap");
+  const costcap = btn.getAttribute("data-costcap");
   const args = name === "feedback"
     ? { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined }
     : name === "set-budget"
-      ? { dailyCallCap: cap ? parseInt(cap, 10) : undefined }
+      ? (costcap ? { dailyCostCapUSD: parseFloat(costcap) } : { dailyCallCap: cap ? parseInt(cap, 10) : undefined })
       : id
         ? (diffSha ? { id, diffSha256: diffSha } : { id })
         : {};

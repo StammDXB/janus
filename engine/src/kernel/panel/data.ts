@@ -38,7 +38,7 @@ export interface EngineProposalCard {
 
 export interface PanelData {
   killswitch: { paused: boolean; reason: string };
-  budget: { day: string; calls: number; callCap: number; tokens: number; tokenCap: number; costUSD: number };
+  budget: { day: string; calls: number; callCap: number; tokens: number; tokenCap: number; costUSD: number; costCap: number };
   coverage: { coverageRatio: number; passRate: number; pass: boolean; caseCount: number };
   proposals: { id: string; intent: string; disposition: string }[];
   ledger: LedgerEntry[];
@@ -165,7 +165,7 @@ export async function gatherPanelData(
 
   return {
     killswitch: { paused: isPaused(), reason: pauseReason() },
-    budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap, costUSD: spend.costUSD },
+    budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap, costUSD: spend.costUSD, costCap: cfg.budget.dailyCostCapUSD },
     coverage,
     proposals,
     ledger: readLedger().slice(-50),

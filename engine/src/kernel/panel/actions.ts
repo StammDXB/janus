@@ -39,6 +39,10 @@ export const KNOWN_ACTIONS = new Set([
 // already far past any realistic single-operator daily usage.
 const MIN_DAILY_CALL_CAP = 1;
 const MAX_DAILY_CALL_CAP = 100_000;
+// Daily cost cap in USD — the cap operators actually hit. 0 would deadlock the
+// system; $1000/day is far past any realistic single-operator daily spend.
+const MIN_DAILY_COST_CAP = 1;
+const MAX_DAILY_COST_CAP = 1_000;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -224,26 +228,45 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
         }
 
         case "set-budget": {
-          const dailyCallCap = actionArgs["dailyCallCap"];
-          if (
-            typeof dailyCallCap !== "number" ||
-            !Number.isInteger(dailyCallCap) ||
-            dailyCallCap < MIN_DAILY_CALL_CAP ||
-            dailyCallCap > MAX_DAILY_CALL_CAP
-          ) {
-            return {
-              ok: false,
-              detail: `set-budget requires args.dailyCallCap as an integer in [${MIN_DAILY_CALL_CAP}, ${MAX_DAILY_CALL_CAP}]`,
-            };
-          }
+          // Accepts dailyCallCap and/or dailyCostCapUSD (the cost cap is the one
+          // operators actually hit). Each is validated only if present; the
+          // daemon reads the budget via a live thunk, so the new cap applies on
+          // the next model call with no restart.
           const cfg = loadControlConfig();
-          saveControlConfig({ ...cfg, budget: { ...cfg.budget, dailyCallCap } });
-          appendLedger({
-            type: "panel-action",
-            detail: `set-budget:${dailyCallCap}`,
-            autonomyLevel: "OPERATOR",
-          }, now);
-          return { ok: true, detail: `dailyCallCap set to ${dailyCallCap}` };
+          const nextBudget = { ...cfg.budget };
+          const changes: string[] = [];
+
+          const dailyCallCap = actionArgs["dailyCallCap"];
+          if (dailyCallCap !== undefined) {
+            if (
+              typeof dailyCallCap !== "number" || !Number.isInteger(dailyCallCap) ||
+              dailyCallCap < MIN_DAILY_CALL_CAP || dailyCallCap > MAX_DAILY_CALL_CAP
+            ) {
+              return { ok: false, detail: `dailyCallCap must be an integer in [${MIN_DAILY_CALL_CAP}, ${MAX_DAILY_CALL_CAP}]` };
+            }
+            nextBudget.dailyCallCap = dailyCallCap;
+            changes.push(`dailyCallCap=${dailyCallCap}`);
+          }
+
+          const dailyCostCapUSD = actionArgs["dailyCostCapUSD"];
+          if (dailyCostCapUSD !== undefined) {
+            if (
+              typeof dailyCostCapUSD !== "number" || !Number.isFinite(dailyCostCapUSD) ||
+              dailyCostCapUSD < MIN_DAILY_COST_CAP || dailyCostCapUSD > MAX_DAILY_COST_CAP
+            ) {
+              return { ok: false, detail: `dailyCostCapUSD must be a number in [${MIN_DAILY_COST_CAP}, ${MAX_DAILY_COST_CAP}]` };
+            }
+            nextBudget.dailyCostCapUSD = dailyCostCapUSD;
+            changes.push(`dailyCostCapUSD=$${dailyCostCapUSD}`);
+          }
+
+          if (changes.length === 0) {
+            return { ok: false, detail: "set-budget requires args.dailyCallCap and/or args.dailyCostCapUSD" };
+          }
+
+          saveControlConfig({ ...cfg, budget: nextBudget });
+          appendLedger({ type: "panel-action", detail: `set-budget:${changes.join(",")}`, autonomyLevel: "OPERATOR" }, now);
+          return { ok: true, detail: `budget updated: ${changes.join(", ")}` };
         }
 
         case "feedback": {

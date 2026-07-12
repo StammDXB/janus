@@ -9,7 +9,12 @@ import { appendLedger } from "./ledger.js";
 
 export interface GovernedPortArgs {
   inner: LLMPort;
-  config: BudgetConfig;
+  // A snapshot OR a thunk read fresh on every call. A long-lived daemon that
+  // snapshots the budget at startup can never honor a cockpit budget edit until
+  // it restarts (the exact "set-budget is a lie" bug). Passing a thunk — e.g.
+  // `() => loadControlConfig().budget` — makes an edited cap apply on the very
+  // next model call, no restart. A plain value stays valid for one-shot CLIs.
+  config: BudgetConfig | (() => BudgetConfig);
   clock: () => string; // injected ISO-now thunk — keeps the kernel free of Date.now()
   jobId: string;
 }
@@ -31,9 +36,12 @@ export function makeGovernedPort(args: GovernedPortArgs): LLMPort {
       // 1. Killswitch — hard abort BEFORE any spend.
       assertNotPaused();
 
-      // 2. Budget — fail safe: refuse rather than overspend.
+      // 2. Budget — fail safe: refuse rather than overspend. Resolve the config
+      // fresh each call when a thunk was passed, so a cockpit budget edit takes
+      // effect on the next call without a daemon restart.
       const day = dayKey(now);
-      const check = checkBudget(config, loadDailySpend(day), jobCalls);
+      const cfg = typeof config === "function" ? config() : config;
+      const check = checkBudget(cfg, loadDailySpend(day), jobCalls);
       if (!check.allowed) {
         appendLedger(
           { type: "spend-cap-hit", detail: check.reason, autonomyLevel: "AUTO", payload: { jobId, jobCalls } },

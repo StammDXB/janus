@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T19:36:28.118Z",
+  "generatedAt": "2026-07-12T19:41:43.480Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -29,7 +29,7 @@
     "engine/src/cli/engine-commands.ts": "95490152008927b38e635e42fcfa97db104e3654132cff7d151801a15cae3b37",
     "engine/src/cli/fix-command.ts": "f4d4b58c96627fc1e38a1b77e5f75411ac22c30a8f980ad93f0333a6ed79d363",
     "engine/src/cli/init.ts": "19f88eddd77aa99bbc9345abeab0fea8dcf4db36070f0b1cc0f01466034af31c",
-    "engine/src/cli/janus.ts": "a030a1259b3a63f132a5eb46985973213df0d3f8394f9f5ad98da2a3c0e24bea",
+    "engine/src/cli/janus.ts": "3ce96ef9bf3680d8a7edf25392f34ec99dc1cb0b1f33bfacb2939e6813e9983e",
     "engine/src/config/load-constitution.ts": "9299250f72b1216520e5b428d9ad44fd7e8cb6cff2e91ececb4bab942e490546",
     "engine/src/config/paths.ts": "6547461c127ecf3501241d8b1866fab54b61f2d4e34f6132138b41d46d35e7c7",
     "engine/src/kernel/agent/adapters/claude-agent.ts": "5864cef121fac1296fa27638fe1db84cccdcf9ffc07adedeb0343568331bf567",
@@ -55,7 +55,7 @@
     "engine/src/kernel/control/file-keychain.ts": "83562ba7d647a0f0fbd53c77a44a01b9867f669a50738d999f79aa473c36ecf9",
     "engine/src/kernel/control/gate.ts": "84f3eedae034bddc151413bed31dfb5bb38280a7444d2a39bbafd72db02d27b4",
     "engine/src/kernel/control/governed-agent-port.ts": "2a9677fdc149c7e9932b505dd884a5e2d7a5778318fcf6c027e84026ac36613b",
-    "engine/src/kernel/control/governed-port.ts": "b9685c1c041ab0c162755ebf2522792b96dcb5d266de125bc8e3929feea465e6",
+    "engine/src/kernel/control/governed-port.ts": "35f6b453cfe568fc5d57f9034ffba72787f2685f01a99bd24966672b7964dc15",
     "engine/src/kernel/control/keychain.ts": "177144406bc90873782bb97e4784e988f0930a8c1fcf989196dcbf777289fb94",
     "engine/src/kernel/control/killswitch.ts": "d45a8c2bf109f974f803135371fd2ecfba1743f4e77b517aad9b8a843a889921",
     "engine/src/kernel/control/launchd.ts": "c9d44e676934a7a2fe2ebb2d8a875b5f6b6a4f98cbeef4730f7ed87e3913a2a5",
@@ -103,7 +103,7 @@
     "engine/src/kernel/observe/miner.ts": "359afa9fc6bf3997715f6146d13891ad3c2f913361c9a854f87e2a7e966eeb23",
     "engine/src/kernel/observe/observe-job.ts": "64f7d69d3ce7ec3a64fc8284c9709a707bba22682c13359b4059c83d8449886a",
     "engine/src/kernel/onboarding/profile.ts": "d783e93353d2569f9fcbaf732edd7bcc89adbd282e6eccbe6e2be3bb3fda84c1",
-    "engine/src/kernel/panel/actions.ts": "6a6773e699c0f3c27f5d8ba6fac8e8842222e1728a3d60acc45074777156010a",
+    "engine/src/kernel/panel/actions.ts": "13a5ebe2689b559c18f9ed697f7960467d7132be3c44b29523105976eb39bd30",
     "engine/src/kernel/panel/catalog.ts": "dd79adbb83e0763b9d132fc84903050e74a40e9506da1fe7cc11e25ce95e95a0",
     "engine/src/kernel/panel/layout.ts": "5a01b72385026f34195fc4bdd77705ffcb30c17a5058cd85db1f64e8e00ec48f",
     "engine/src/kernel/panel/server-core.ts": "b9e52d53ae4e7472d86214aaf794dc29b3bf7fed879fcd1d1c6290fab027c302",
@@ -140,7 +140,7 @@
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
     "engine/src/kernel/web/allowlist.ts": "31fa232c25c4d1115e784914f09d475428a600b5bfe5963bc4413a6d42c4d250",
     "engine/src/kernel/web/fetch.ts": "5400fc0b7c0f4c1550cd73e27fbe0b2e5b6a8b1218f2fe0ea335b59763117b15",
-    "protected.lock.json": "b57a4855d0956560186fa9626f165252ec6be62d0a53e002fbd47641eb6a54e8"
+    "protected.lock.json": "3d2a49bf4fb4b956e0b53f620ea4f1f59fbb69946a584d4da2f597706038a1c9"
   },
-  "selfHash": "b57a4855d0956560186fa9626f165252ec6be62d0a53e002fbd47641eb6a54e8"
+  "selfHash": "3d2a49bf4fb4b956e0b53f620ea4f1f59fbb69946a584d4da2f597706038a1c9"
 }

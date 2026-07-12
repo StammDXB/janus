@@ -229,7 +229,9 @@ export function buildGuardedPort(
   });
   const governed = makeGovernedPort({
     inner: routed,
-    config: loadControlConfig().budget,
+    // Thunk (not a snapshot): the panel daemon is long-lived, so a cockpit
+    // budget edit must apply on the next model call without a restart.
+    config: () => loadControlConfig().budget,
     clock: () => new Date().toISOString(),
     jobId,
   });

@@ -27,14 +27,21 @@ function renderBudget(d: PanelData, title: string): string {
   // non-positive cap (set-budget's own validation would refuse it anyway).
   const capDown = Math.max(1, b.callCap - 50);
   const capUp = b.callCap + 50;
+  // Cost cap ±$10, floored at $1 — the cost cap is the one operators actually
+  // hit, and (with the governed-port thunk) an edit applies without a restart.
+  const costDown = Math.max(1, b.costCap - 10);
+  const costUp = b.costCap + 10;
   return card(
     title,
     `<p class="big">${b.calls} / ${b.callCap} calls</p>` +
       `<p class="muted">${b.tokens} / ${b.tokenCap} tokens · ${escapeHtml(b.day)}</p>` +
-      `<p class="muted">$${b.costUSD.toFixed(4)} today (real)</p>` +
+      `<p class="muted">$${b.costUSD.toFixed(4)} of $${b.costCap} today (real)</p>` +
       `<p>Daily call cap: <b>${b.callCap}</b> ` +
       `<button data-action="set-budget" data-cap="${capDown}">− 50</button> ` +
-      `<button data-action="set-budget" data-cap="${capUp}">＋ 50</button></p>`,
+      `<button data-action="set-budget" data-cap="${capUp}">＋ 50</button></p>` +
+      `<p>Daily cost cap: <b>$${b.costCap}</b> ` +
+      `<button data-action="set-budget" data-costcap="${costDown}">− $10</button> ` +
+      `<button data-action="set-budget" data-costcap="${costUp}">＋ $10</button></p>`,
   );
 }
 

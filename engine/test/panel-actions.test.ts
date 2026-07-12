@@ -239,9 +239,30 @@ describe("runPanelAction", () => {
     expect(loadControlConfig().budget.dailyCallCap).toBe(500);
 
     const ledger = readLedger();
-    const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "set-budget:500");
+    const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "set-budget:dailyCallCap=500");
     expect(entry).toBeDefined();
     expect(entry?.autonomyLevel).toBe("OPERATOR");
+  });
+
+  it("set-budget — sets the dailyCostCapUSD (the cap operators actually hit)", async () => {
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "set-budget", args: { dailyCostCapUSD: 50 },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(true);
+    expect(loadControlConfig().budget.dailyCostCapUSD).toBe(50);
+  });
+
+  it("set-budget — rejects an out-of-range dailyCostCapUSD and leaves the config unchanged", async () => {
+    const before = loadControlConfig().budget.dailyCostCapUSD;
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "set-budget", args: { dailyCostCapUSD: 100000 },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(false);
+    expect(loadControlConfig().budget.dailyCostCapUSD).toBe(before);
   });
 
   it.each([0, -5, 12.5, 1_000_000])(
