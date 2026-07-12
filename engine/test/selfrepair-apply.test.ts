@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initData } from "../src/cli/init.js";
@@ -323,6 +323,94 @@ describe.skipIf(process.platform !== "darwin")("janus engine CLI", () => {
     }
     expect(logs.join("\n")).toContain(proposal.diffSha256);
   });
+
+  it("`janus engine try <id>` sandboxes the candidate BUILD and SERVE (never a bare node process)", async () => {
+    const repo = seedRepo();
+    const dataRoot = mkdtempSync(join(tmpdir(), "janus-apply-data-"));
+    cleanupDirs.push(dataRoot);
+    initData(dataRoot);
+    const kc = new InMemoryKeychain();
+    const proposalId = await propose(repo, "cli-try", kc);
+
+    let buildSpec: { cmd: string; args: string[] } | undefined;
+    let serveSpec: { cmd: string; args: string[] } | undefined;
+
+    const savedExitCode = process.exitCode;
+    process.exitCode = 0;
+    try {
+      await buildProgram({
+        keychain: kc,
+        repoRoot: repo,
+        tryBuild: (spec) => {
+          buildSpec = spec;
+          return { code: 0 };
+        },
+        trySpawn: (spec) => {
+          serveSpec = spec;
+          return { pid: 4242 };
+        },
+      }).parseAsync(["node", "janus", "engine", "try", proposalId, "--data", dataRoot]);
+    } finally {
+      // no real server was ever spawned (trySpawn is stubbed) — nothing to kill
+    }
+
+    expect(process.exitCode).not.toBe(1);
+    // Both subprocesses are wrapped in sandbox-exec, not run as a bare `node`.
+    expect(buildSpec?.cmd).toBe("sandbox-exec");
+    expect(serveSpec?.cmd).toBe("sandbox-exec");
+    expect(serveSpec?.args).toContain("panel");
+    expect(serveSpec?.args).toContain("serve");
+    // The serve profile (arg after "-f") denies control-plane writes and outbound.
+    const serveProfile = readFileSync(serveSpec!.args[1], "utf8");
+    expect(serveProfile).toContain(".janus"); // deny-write control home
+    expect(serveProfile).toContain("(deny network-outbound)");
+    process.exitCode = savedExitCode;
+  }, 90_000);
+
+  it("`janus engine try <id>` refuses when the live worktree drifted from the reviewed hash", async () => {
+    const repo = seedRepo();
+    const dataRoot = mkdtempSync(join(tmpdir(), "janus-apply-data-"));
+    cleanupDirs.push(dataRoot);
+    initData(dataRoot);
+    const kc = new InMemoryKeychain();
+    const proposalId = await propose(repo, "cli-try-drift", kc);
+    const proposal = readEngineProposal(proposalId, kc);
+
+    // Mutate the worktree AFTER propose — the reviewed hash no longer describes it.
+    writeFileSync(join(proposal.worktreePath as string, "engine/src/calc.ts"), `${REAL_FIX_SRC}\n// drifted\n`);
+
+    let buildCalled = false;
+    let spawnCalled = false;
+    const savedExitCode = process.exitCode;
+    process.exitCode = 0;
+    const errs: string[] = [];
+    const errSpy = vi.spyOn(console, "error").mockImplementation((m?: unknown) => {
+      errs.push(String(m));
+    });
+    try {
+      await buildProgram({
+        keychain: kc,
+        repoRoot: repo,
+        tryBuild: () => {
+          buildCalled = true;
+          return { code: 0 };
+        },
+        trySpawn: () => {
+          spawnCalled = true;
+          return { pid: 1 };
+        },
+      }).parseAsync(["node", "janus", "engine", "try", proposalId, "--data", dataRoot]);
+    } finally {
+      errSpy.mockRestore();
+    }
+
+    expect(process.exitCode).toBe(1);
+    expect(errs.join("\n")).toMatch(/no longer matches the reviewed diff hash/);
+    // Refused BEFORE building or serving anything.
+    expect(buildCalled).toBe(false);
+    expect(spawnCalled).toBe(false);
+    process.exitCode = savedExitCode;
+  }, 90_000);
 
   it("`janus engine approve <id> --diff-sha <wrong>` exits non-zero with a refusal message", async () => {
     const repo = seedRepo();

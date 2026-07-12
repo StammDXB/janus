@@ -9,19 +9,22 @@
 // LIVE worktree's recomputed hash (applyEngineProposal re-derives everything
 // itself; this command is a thin, non-authoritative front door to it).
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Command } from "commander";
 import { repoRoot as realRepoRoot, resolveDataRoot } from "../config/paths.js";
 import { MacKeychain, type KeychainPort } from "../kernel/control/keychain.js";
 import { appendLedger } from "../kernel/control/ledger.js";
 import { controlHome } from "../kernel/control/paths.js";
-import { deleteBranch, removeWorktree } from "../kernel/control/worktree.js";
+import { deleteBranch, removeWorktree, worktreeDiffRaw } from "../kernel/control/worktree.js";
 import type { LLMPort } from "../kernel/model/port.js";
 import { resolvePanelToken } from "../kernel/panel/token.js";
 import { applyEngineProposal } from "../kernel/selfrepair/apply.js";
 import { reloadEngine, type ReloadEngineResult } from "../kernel/selfrepair/reload.js";
 import { tscBinPath } from "../kernel/selfrepair/sandbox.js";
+import { prepareTryLaunch, type TryLaunchSpec } from "../kernel/selfrepair/try-launch.js";
 import { launchdLabel } from "../kernel/control/launchd.js";
 import {
   listOpenEngineProposals,
@@ -37,6 +40,26 @@ export interface EngineCommandDeps {
   repoRoot?: string;
   // Test seam only — production always uses the real reloadEngine (T11).
   reloadEngine?: typeof reloadEngine;
+  // Test seams only — production always runs the sandbox-exec'd build + serve.
+  tryBuild?: (spec: TryLaunchSpec) => { code: number };
+  trySpawn?: (spec: TryLaunchSpec) => { pid?: number };
+}
+
+const TRY_PORT = 7778;
+
+function defaultTryBuild(spec: TryLaunchSpec): { code: number } {
+  try {
+    execFileSync(spec.cmd, spec.args, { stdio: "inherit" });
+    return { code: 0 };
+  } catch {
+    return { code: 1 };
+  }
+}
+
+function defaultTrySpawn(spec: TryLaunchSpec): { pid?: number } {
+  const child = spawn(spec.cmd, spec.args, { detached: true, stdio: "ignore" });
+  child.unref();
+  return { pid: child.pid };
 }
 
 interface EngineCommandOpts {
@@ -100,6 +123,7 @@ export function registerEngineCommands(program: Command, deps?: EngineCommandDep
     .action((id: string, opts: EngineCommandOpts) => {
       const kc = resolveKeychain(deps);
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+      const repoRoot = resolveRepoRoot(deps);
       try {
         const p = readEngineProposal(id, kc);
         if (!p.worktreePath) {
@@ -107,24 +131,49 @@ export function registerEngineCommands(program: Command, deps?: EngineCommandDep
           process.exitCode = 1;
           return;
         }
-        const distTry = join(p.worktreePath, "engine", "dist.try");
-        execFileSync(
-          process.execPath,
-          [tscBinPath(), "-p", join(p.worktreePath, "engine", "tsconfig.json"), "--outDir", distTry],
-          { cwd: p.worktreePath, stdio: "inherit" },
-        );
-        const child = spawn(
-          process.execPath,
-          [join(distTry, "cli", "janus.js"), "panel", "serve", "--port", "7778", "--data", dataRoot],
-          { detached: true, stdio: "ignore" },
-        );
-        child.unref();
+
+        // Re-pin (review finding #1): the preview must show EXACTLY the diff the
+        // operator reviewed. If the live worktree drifted since the hash was
+        // shown, refuse rather than build+serve unreviewed bytes.
+        const { diff } = worktreeDiffRaw(p.worktreePath);
+        const liveSha = createHash("sha256").update(diff).digest("hex");
+        if (liveSha !== p.diffSha256) {
+          console.error(
+            "try refused: the live worktree no longer matches the reviewed diff hash — run `janus engine show` and review the current diff",
+          );
+          process.exitCode = 1;
+          return;
+        }
+
+        // Build AND serve the candidate under sandbox-exec (finding #1): candidate
+        // code never runs as a bare process with full ~/.janus / control-plane
+        // access. Same write-denies as verify; serve denies only outbound network.
+        const runTmp = mkdtempSync(join(tmpdir(), `janus-try-${id}-`));
+        const plan = prepareTryLaunch({
+          worktreePath: p.worktreePath,
+          repoRoot,
+          dataRoot,
+          runTmp,
+          home: homedir(),
+          execPath: process.execPath,
+          tscBin: tscBinPath(),
+          port: TRY_PORT,
+        });
+
+        const build = (deps?.tryBuild ?? defaultTryBuild)(plan.build);
+        if (build.code !== 0) {
+          console.error("try refused: candidate build failed under sandbox");
+          process.exitCode = 1;
+          return;
+        }
+
+        const child = (deps?.trySpawn ?? defaultTrySpawn)(plan.serve);
         mkdirSync(controlHome(), { recursive: true, mode: 0o700 });
         writeFileSync(
           join(controlHome(), "candidate.pid.json"),
-          `${JSON.stringify({ pid: child.pid, proposalId: id, port: 7778 })}\n`,
+          `${JSON.stringify({ pid: child.pid, proposalId: id, port: TRY_PORT })}\n`,
         );
-        console.log(`try it: http://127.0.0.1:7778/?token=${resolvePanelToken()}`);
+        console.log(`try it: http://127.0.0.1:${TRY_PORT}/?token=${resolvePanelToken()}`);
       } catch (err) {
         console.error(formatCliError(err));
         process.exitCode = 1;

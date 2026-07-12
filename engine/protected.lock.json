@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T05:12:02.974Z",
+  "generatedAt": "2026-07-12T05:19:09.608Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -26,7 +26,7 @@
     "engine/boot/shim.mjs": "cb05d9f090e7060c9200d0320d2912ef5ceea5f20278320c597a80d7918fe2ae",
     "engine/scripts/gen-protected-lock.ts": "5bc6d00ed9070952d8f9eee235edcd3004f9a04ef676072267c9d56ea708a32b",
     "engine/src/cli/do-command.ts": "f8db4eee6c503d67a67f037509feabfe7929d759a95bcd9999878c8c8d166087",
-    "engine/src/cli/engine-commands.ts": "e8b895f1c3e6210ba40a0b03564bfe26899e94f95d214f25624ae4368e70afc1",
+    "engine/src/cli/engine-commands.ts": "95490152008927b38e635e42fcfa97db104e3654132cff7d151801a15cae3b37",
     "engine/src/cli/fix-command.ts": "f4d4b58c96627fc1e38a1b77e5f75411ac22c30a8f980ad93f0333a6ed79d363",
     "engine/src/cli/init.ts": "19f88eddd77aa99bbc9345abeab0fea8dcf4db36070f0b1cc0f01466034af31c",
     "engine/src/cli/janus.ts": "56f63a14093b1a5106fa7486dca41a92f260ba7ff5260b98f5d5759f0d376e1e",
@@ -109,7 +109,8 @@
     "engine/src/kernel/selfrepair/proposal.ts": "e28b3327638361f883075dc5570217432af89ab1268c51b5b6bea6c8db8be9a8",
     "engine/src/kernel/selfrepair/reload.ts": "dc427147572a4496e34a6d0ace014e646bd1f649a1650a852b6a8cc2b384c568",
     "engine/src/kernel/selfrepair/repair.ts": "75d6d5a8c291886cce57ac083adc696c678632e2422005f12856434e1cd8b06c",
-    "engine/src/kernel/selfrepair/sandbox.ts": "596f791ed16ddef63e03ac7eaf9c99afc65b449b2ff64d15f84e2338f917201a",
+    "engine/src/kernel/selfrepair/sandbox.ts": "332c2a274de738bfffb8084a8b03c3582ab08778a18ec2ade302405c1aa5f86e",
+    "engine/src/kernel/selfrepair/try-launch.ts": "e22b94c91273a941940db5d8307e4d17ea927e64a50a90e4eabd7100717d95a6",
     "engine/src/kernel/selfrepair/verify.ts": "9f1ef733d873987ddbf2f9949d4ba07959c58aa8ce7e8922ed402fabbb87cc7a",
     "engine/src/kernel/skills/author.ts": "5bc914fc34821e45149ae7f2aa29bac99cc5b2ddb9fb5fddbdb656368fcbe8e2",
     "engine/src/kernel/skills/skill.ts": "601883e7259e8c7f31dcf395aa811717253cb24da8e021d0d7afe2829b83528f",
@@ -121,7 +122,7 @@
     "engine/src/kernel/tools/registry.ts": "58f365b786903658511e2ad7922e9a31a299a70859cb3d92cbd600ca8ad727b8",
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "503b1db028d74bfdb665a16a969ce6f7b8cf318432773a14b64f0007118408d2"
+    "protected.lock.json": "66eaa952c9c5861a7d3890fdb0f4f9a224c8b51d85a15f3df56d1f133619bab1"
   },
-  "selfHash": "503b1db028d74bfdb665a16a969ce6f7b8cf318432773a14b64f0007118408d2"
+  "selfHash": "66eaa952c9c5861a7d3890fdb0f4f9a224c8b51d85a15f3df56d1f133619bab1"
 }

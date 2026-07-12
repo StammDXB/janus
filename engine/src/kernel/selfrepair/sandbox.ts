@@ -34,6 +34,14 @@ export interface SandboxProfileArgs {
   tmp: string;
   repoRoot: string;
   home: string;
+  // Verify (default) denies ALL network. A `try` preview must serve the
+  // candidate panel on a loopback port, so it instead denies only OUTBOUND
+  // network — bind/inbound stay allowed so the local server can listen, but the
+  // candidate can never phone home or exfiltrate. The write-denies (~/.janus,
+  // dist, .git, node_modules, LaunchAgents) are identical in both modes: that
+  // is the load-bearing defense — candidate code cannot forge the ledger, clear
+  // the killswitch, or write a reload intent regardless of network posture.
+  allowLoopbackServe?: boolean;
 }
 
 function safeRealpath(path: string): string {
@@ -61,9 +69,26 @@ export function renderSandboxProfile(args: SandboxProfileArgs): string {
     `(deny file-write* (subpath "${join(repoRoot, ".git")}"))`,
     `(deny file-write* (subpath "${join(home, ".janus")}"))`,
     `(deny file-write* (subpath "${join(home, "Library", "LaunchAgents")}"))`,
-    "(deny network*)",
+    args.allowLoopbackServe ? "(deny network-outbound)" : "(deny network*)",
   ];
   return lines.join("\n") + "\n";
+}
+
+// Writes a rendered profile to a fresh 0700 tmp file and returns its path.
+// Shared by the blocking runSandboxed primitive (verify) and the detached
+// `try` serve (engine-commands) so both wrap their subprocess identically.
+export function writeSandboxProfile(profile: string): string {
+  const profileDir = mkdtempSync(join(tmpdir(), "janus-sbx-profile-"));
+  const profileFile = join(profileDir, "profile.sb");
+  writeFileSync(profileFile, profile);
+  return profileFile;
+}
+
+// Argv for `sandbox-exec` that runs `cmd ...args` under the given profile file.
+// The single chokepoint through which every candidate-code subprocess (build
+// or serve) is walled off — nothing self-repair executes may bypass this.
+export function sandboxExecArgv(profileFile: string, cmd: string, args: string[]): string[] {
+  return ["-f", profileFile, cmd, ...args];
 }
 
 // Pins the config (owned by the repo under repair, per Delta-1.2 — the
@@ -121,10 +146,8 @@ export function runSandboxed(
   args: string[],
   opts: { cwd: string; env: NodeJS.ProcessEnv; profile: string },
 ): SandboxRunResult {
-  const profileDir = mkdtempSync(join(tmpdir(), "janus-sbx-profile-"));
-  const profileFile = join(profileDir, "profile.sb");
-  writeFileSync(profileFile, opts.profile);
-  const result = spawnSync("sandbox-exec", ["-f", profileFile, cmd, ...args], {
+  const profileFile = writeSandboxProfile(opts.profile);
+  const result = spawnSync("sandbox-exec", sandboxExecArgv(profileFile, cmd, args), {
     cwd: opts.cwd,
     env: opts.env,
     encoding: "utf8",
