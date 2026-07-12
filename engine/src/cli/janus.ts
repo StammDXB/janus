@@ -1357,7 +1357,15 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
   registerEngineCommands(program, deps);
 
   // ── verify command (layered verification suite — tiers 0-2 free, --live adds tier 3) ──
-  registerVerifyCommand(program, deps);
+  // The tier-3 drill port is the GOVERNED one (killswitch + budget + ledger), so a live
+  // drill's real calls are metered exactly like any other spend. Injected here rather
+  // than imported inside verify-command.ts, which janus.ts already imports — reaching
+  // back for buildGuardedPort from there would be a cycle.
+  registerVerifyCommand(program, {
+    ...deps,
+    makeLlmPort:
+      deps?.makeLlmPort ?? ((dataRoot: string) => buildGuardedPort(dataRoot, () => "business", "verify")),
+  });
 
   // ── rollback command (§1.3/§1.5 — dist-only restore of last-good, the escape hatch) ──
   program.command("rollback")

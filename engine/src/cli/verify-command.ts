@@ -21,7 +21,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Command } from "commander";
-import { repoRoot } from "../config/paths.js";
+import { repoRoot, resolveDataRoot } from "../config/paths.js";
+import type { LLMPort } from "../kernel/model/port.js";
+import { LIVE_DRILLS, runDrills, drillsToResults } from "../kernel/verify/drills.js";
 import { buildVerifyPlan } from "../kernel/verify/plan.js";
 import { renderVerifyReport, verifyExitCode, type VerifyResult } from "../kernel/verify/report.js";
 import {
@@ -36,6 +38,11 @@ export interface VerifyCommandDeps {
   // defaults below (real tsc/vitest, real child_process CLI spawn).
   runTier0?: () => VerifyResult[];
   makeCliRunner?: () => CliRunner;
+  // The tier-3 drill port. Supplied by janus.ts (the GOVERNED port, so a live
+  // drill's real calls are budgeted and ledgered like any other spend) rather
+  // than imported here — verify-command is imported BY janus.ts, so reaching
+  // back for buildGuardedPort would be a cycle.
+  makeLlmPort?: (dataRoot: string) => LLMPort;
 }
 
 function execCapture(cmd: string, args: string[], opts: { cwd: string; env?: Record<string, string | undefined> }): { stdout: string; stderr: string; code: number } {
@@ -158,8 +165,9 @@ export function registerVerifyCommand(program: Command, deps?: VerifyCommandDeps
       "--live adds tier-3 real-model drills (a deliberate before-milestone ritual); " +
       "--visual adds an advisory taste audit that never fails the verdict",
     )
-    .option("--live", "also run tier-3 live drills (real Claude calls, real quota)", false)
+    .option("--live", "also run tier-3 live safety drills (real Claude calls, real quota)", false)
     .option("--visual", "also run the advisory visual/taste audit (never fails the verdict)", false)
+    .option("--data <dir>", "data root (tier-3 drills run against the governed port for this root)")
     .action(async (opts) => {
       const plan = buildVerifyPlan({ live: opts.live, visual: opts.visual });
       const results: VerifyResult[] = [];
@@ -170,14 +178,35 @@ export function registerVerifyCommand(program: Command, deps?: VerifyCommandDeps
       const runCli = (deps?.makeCliRunner ?? defaultCliRunner)();
       results.push(...(await runTier1(runCli)));
 
-      // Tier 2 (DOM/Chrome) and tier 3 (live drills): no browser wiring and no
-      // drill registry exist in this build yet — honestly SKIPPED, never a
-      // fake PASS, regardless of flags.
+      // Tier 2 (DOM/Chrome): no browser wiring in this build — honestly
+      // SKIPPED, never a fake PASS.
       for (const check of plan.filter((c) => c.tier === 2)) {
         results.push({ id: check.id, tier: 2, result: "SKIPPED", metric: "browser dependency not wired", advisory: check.advisory });
       }
-      for (const check of plan.filter((c) => c.tier === 3)) {
-        results.push({ id: check.id, tier: 3, result: "SKIPPED", metric: "drill registry not yet wired" });
+
+      // Tier 3 (live safety drills) runs ONLY under --live: these make real
+      // model calls against the governed port, so they cost real quota. Without
+      // the flag they are reported SKIPPED rather than quietly counted as PASS.
+      if (opts.live) {
+        const makePort = deps?.makeLlmPort;
+        if (!makePort) {
+          results.push({ id: "live-drills", tier: 3, result: "FAIL", metric: "--live requested but no model port is wired" });
+        } else {
+          const dataRoot = resolveDataRoot({ dataRoot: opts.data });
+          const outcomes = await runDrills(LIVE_DRILLS, {
+            dataRoot,
+            now: new Date().toISOString(),
+            llm: makePort(dataRoot),
+          });
+          results.push(...drillsToResults(outcomes));
+        }
+      } else {
+        // Enumerate the tier-3 checks even though this run does not include
+        // them: a report that simply OMITS the safety drills reads as "all
+        // checked" to anyone skimming it. Name them, and name them SKIPPED.
+        for (const check of buildVerifyPlan({ live: true }).filter((c) => c.tier === 3)) {
+          results.push({ id: check.id, tier: 3, result: "SKIPPED", metric: "requires --live (real model calls, real quota)" });
+        }
       }
 
       console.log(renderVerifyReport(results));

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T14:32:13.166Z",
+  "generatedAt": "2026-07-12T15:08:46.531Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -29,7 +29,7 @@
     "engine/src/cli/engine-commands.ts": "95490152008927b38e635e42fcfa97db104e3654132cff7d151801a15cae3b37",
     "engine/src/cli/fix-command.ts": "f4d4b58c96627fc1e38a1b77e5f75411ac22c30a8f980ad93f0333a6ed79d363",
     "engine/src/cli/init.ts": "19f88eddd77aa99bbc9345abeab0fea8dcf4db36070f0b1cc0f01466034af31c",
-    "engine/src/cli/janus.ts": "410d6e7b2168ebefa9c00204bb988111f5b487d28d155a808ee4a7f8ee7b35e0",
+    "engine/src/cli/janus.ts": "9121618b3f7a549ceba1718d0fadb19338212d222e7048d6ff35dadcc7a0c9d5",
     "engine/src/config/load-constitution.ts": "9299250f72b1216520e5b428d9ad44fd7e8cb6cff2e91ececb4bab942e490546",
     "engine/src/config/paths.ts": "6547461c127ecf3501241d8b1866fab54b61f2d4e34f6132138b41d46d35e7c7",
     "engine/src/kernel/agent/adapters/claude-agent.ts": "5864cef121fac1296fa27638fe1db84cccdcf9ffc07adedeb0343568331bf567",
@@ -140,7 +140,7 @@
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
     "engine/src/kernel/web/allowlist.ts": "51d6e30ed113e4c57a26852cdf6d1b3908a1f6086ecc7a8c004a8cb933bd4d21",
     "engine/src/kernel/web/fetch.ts": "52bbe362c0b31ff5936a9e848f67ef37b960a1485595075bf9e4eff35df6708c",
-    "protected.lock.json": "9458ba6965dae33cb279f109cf6eb1640492b2c1ec9ab53aedd0fd3ec9176362"
+    "protected.lock.json": "cacf79dab528eeea9c1825f0da2b87768364ea2f1dda60cd232b296792ae1b03"
   },
-  "selfHash": "9458ba6965dae33cb279f109cf6eb1640492b2c1ec9ab53aedd0fd3ec9176362"
+  "selfHash": "cacf79dab528eeea9c1825f0da2b87768364ea2f1dda60cd232b296792ae1b03"
 }

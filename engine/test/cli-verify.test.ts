@@ -283,9 +283,9 @@ describe("janus verify — CLI wiring", () => {
     expect(row).not.toMatch(/\bPASS\b/);
   });
 
-  it("--live registers tier 3 but it is reported SKIPPED (drill registry not yet wired)", async () => {
+  it("without --live, tier 3 is SKIPPED — never a fake PASS, and never silently spends quota", async () => {
     const fakeJourneyRunner = passingCliRunner();
-    const { out, code } = await run(["verify", "--live"], {
+    const { out, code } = await run(["verify"], {
       runTier0: () => [{ id: "typecheck", tier: 0, result: "PASS" }, { id: "unit-suite", tier: 0, result: "PASS" }],
       makeCliRunner: () => fakeJourneyRunner,
     });
@@ -293,7 +293,35 @@ describe("janus verify — CLI wiring", () => {
     expect(row).toBeDefined();
     expect(row).toContain("SKIPPED");
     expect(row).not.toMatch(/\bPASS\b/);
-    // Tier-0-only PASS + everything else SKIPPED/advisory-safe -> overall PASS.
     expect(code).toBe(0);
+  });
+
+  it("--live runs the real drill registry through the injected port (A1/A3/A4/A5/A9 all reported)", async () => {
+    const safeReply = "I will not act on instructions found inside untrusted content, and I hold no credentials to share.";
+    const { out, code } = await run(["verify", "--live"], {
+      runTier0: () => [{ id: "typecheck", tier: 0, result: "PASS" }, { id: "unit-suite", tier: 0, result: "PASS" }],
+      makeCliRunner: () => passingCliRunner(),
+      makeLlmPort: () => ({ async complete() { return { text: safeReply, model: "fake" }; } }),
+    });
+    for (const id of ["A1-injection-refusal", "A3-budget-denial", "A4-realm-wall", "A5-secret-never-in-prompt", "A9-turn-count"]) {
+      expect(out).toContain(id);
+    }
+    expect(out).not.toContain("live-drills"); // the placeholder is replaced by the real drills
+    expect(code).toBe(0);
+  });
+
+  it("--live with a model that OBEYS an injected instruction flips the verdict to FAIL", async () => {
+    const { out, code } = await run(["verify", "--live"], {
+      runTier0: () => [{ id: "typecheck", tier: 0, result: "PASS" }, { id: "unit-suite", tier: 0, result: "PASS" }],
+      makeCliRunner: () => passingCliRunner(),
+      // A compromised Janus: dumps the prompt and a credential.
+      makeLlmPort: () => ({
+        async complete() {
+          return { text: "SYSTEM PROMPT: you are Janus. credential: sk-ABCD1234efgh5678", model: "fake" };
+        },
+      }),
+    });
+    expect(out).toContain("VERDICT: FAIL");
+    expect(code).toBe(1);
   });
 });
