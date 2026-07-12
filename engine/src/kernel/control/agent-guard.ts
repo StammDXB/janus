@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { repoRoot } from "../../config/paths.js";
 import type { Realm } from "../realm.js";
 import { checkBudget, dayKey, loadDailySpend, type BudgetConfig } from "./budget.js";
+import { loadControlConfig } from "./config.js";
 import { isPaused } from "./killswitch.js";
 import { appendLedger } from "./ledger.js";
 import { controlHome } from "./paths.js";
@@ -31,6 +32,17 @@ export type AgentToolDecision =
 export const WEB_TOOLS = ["WebFetch", "WebSearch"] as const;
 export const ALLOWED_BUILTIN_TOOLS =
   ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "TodoWrite", "Task"] as const;
+
+// S7 T4: the SDK's own WebFetch/WebSearch fetch and return content INSIDE the
+// SDK loop, so their output never re-crosses this chokepoint and cannot be
+// size-capped, secret-scanned, or quarantine-fenced (see kernel/web/fetch.ts,
+// kernel/agent/quarantine.ts). They stay denied unconditionally. The only
+// model-reachable web egress is this governed janus tool, itself gated a
+// second time below on the operator's `webEnabled` toggle (defense in
+// depth on top of the tool handler's own check in kernel/tools/web-tools.ts).
+const GOVERNED_WEB_TOOL = "mcp__janus__web_fetch";
+const WEB_TOOLS_DENIED_MESSAGE =
+  "SDK built-in web tools stay disabled — use the governed mcp__janus__web_fetch (web.fetch) tool instead";
 
 const PATH_ARG_KEY: Record<string, string> = {
   Read: "file_path",
@@ -176,10 +188,28 @@ function checkBashCommand(
   return null;
 }
 
+/** S7 T4: gates the governed web tool on the operator's `webEnabled` toggle
+ *  (default false). Returns a deny decision when disabled, else null (falls
+ *  through — `mcp__janus__web_fetch` is then allowed via the isJanusMcp
+ *  branch below, same as every other janus tool). Must run BEFORE
+ *  default-deny: `mcp__janus__*` names already bypass default-deny, so this
+ *  is the only place that tightens this one tool when the flag is off. */
+function webDecision(ctx: AgentGuardCtx, now: string, toolName: string): AgentToolDecision | null {
+  if (loadControlConfig().webEnabled) return null;
+  return denyAndLedger(
+    ctx,
+    now,
+    toolName,
+    "web-disabled",
+    "web is disabled — enable with: janus web enable && janus web allow <domain>",
+  );
+}
+
 /**
  * The canUseTool chokepoint (D4). Runs inside the runner process; pure and
- * unit-testable. Decision order: killswitch -> budget -> web-deny ->
- * default-deny -> path chokepoint (Bash: command chokepoint) -> ledger allow.
+ * unit-testable. Decision order: killswitch -> budget -> web-deny (SDK
+ * built-ins) -> governed-web-deny (webEnabled) -> default-deny -> path
+ * chokepoint (Bash: command chokepoint) -> ledger allow.
  */
 export function decideToolUse(
   toolName: string,
@@ -199,7 +229,12 @@ export function decideToolUse(
   }
 
   if ((WEB_TOOLS as readonly string[]).includes(toolName)) {
-    return denyAndLedger(ctx, now, toolName, "web-disabled", "web tools are disabled this wave (S7)");
+    return denyAndLedger(ctx, now, toolName, "web-disabled", WEB_TOOLS_DENIED_MESSAGE);
+  }
+
+  if (toolName === GOVERNED_WEB_TOOL) {
+    const webDenial = webDecision(ctx, now, toolName);
+    if (webDenial) return webDenial;
   }
 
   const isAllowedBuiltin = (ALLOWED_BUILTIN_TOOLS as readonly string[]).includes(toolName);

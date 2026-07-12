@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -14,7 +15,13 @@ import {
 import { DEFAULT_BUDGET } from "../src/kernel/control/budget.js";
 import { engagePause } from "../src/kernel/control/killswitch.js";
 import { readLedger } from "../src/kernel/control/ledger.js";
-import { controlHome } from "../src/kernel/control/paths.js";
+import { configPath, controlHome } from "../src/kernel/control/paths.js";
+
+function seedWebEnabled(webEnabled: boolean): void {
+  const p = configPath();
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, JSON.stringify({ webEnabled }, null, 2));
+}
 
 const NOW = "2026-07-12T10:00:00Z";
 
@@ -137,6 +144,34 @@ describe("control/agent-guard: decideToolUse", () => {
     const decision = decideToolUse("Bash", { command: "npm test && ls -la" }, ctx);
     expect(decision).toEqual({ behavior: "allow" });
     expect(ctx.counter.toolCalls).toBe(1);
+  });
+
+  // ── S7 T4: enable web only via the governed janus tool; SDK built-ins stay denied. ──
+  describe("mcp__janus__web_fetch chokepoint (webEnabled)", () => {
+    it("denies mcp__janus__web_fetch when webEnabled is false (default), ledgers web-disabled", () => {
+      const decision = decideToolUse("mcp__janus__web_fetch", { url: "https://x" }, ctx);
+      expect(decision.behavior).toBe("deny");
+      const entry = readLedger().find((e) => e.type === "agent-tool-denied");
+      expect(entry?.payload?.reason).toBe("web-disabled");
+    });
+
+    it("allows mcp__janus__web_fetch through the chokepoint when webEnabled is true (handler still enforces allowlist)", () => {
+      seedWebEnabled(true);
+      const decision = decideToolUse("mcp__janus__web_fetch", { url: "https://x" }, ctx);
+      expect(decision).toEqual({ behavior: "allow" });
+    });
+
+    it.each(WEB_TOOLS)(
+      "still denies SDK built-in %s even when webEnabled is true, message references the governed tool",
+      (tool) => {
+        seedWebEnabled(true);
+        const decision = decideToolUse(tool, {}, ctx);
+        expect(decision.behavior).toBe("deny");
+        expect(decision).toMatchObject({ message: expect.stringMatching(/web\.fetch/) });
+        const entry = readLedger().find((e) => e.type === "agent-tool-denied");
+        expect(entry?.payload?.reason).toBe("web-disabled");
+      },
+    );
   });
 });
 
