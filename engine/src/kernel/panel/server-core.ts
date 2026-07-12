@@ -5,6 +5,8 @@ import { layoutPath, parseLayout, DEFAULT_LAYOUT, type PanelLayout } from "./lay
 import { gatherPanelData } from "./data.js";
 import { renderLivePanel, renderCockpitNode } from "./render-live.js";
 import type { PanelChatApi } from "./chat-binding.js";
+import type { ThreadMessage } from "../chat-store.js";
+import { renderMarkdownSafe } from "./markdown.js";
 import { KillswitchEngagedError } from "../control/killswitch.js";
 import { BudgetExceededError } from "../control/budget.js";
 import { PersonalRealmCloudWallError } from "../model/realm-guard.js";
@@ -80,6 +82,13 @@ export function generatePanelToken(seed: string): string {
   return createHash("sha256").update(seed).digest("hex").slice(0, 32);
 }
 
+// Server-renders each assistant turn's markdown once, here, so the client
+// only ever sets innerHTML from a server-produced field (D5) — user turns
+// keep no html field and stay rendered via textContent on the client.
+function withRenderedHtml(messages: ThreadMessage[]): (ThreadMessage & { html?: string })[] {
+  return messages.map((m) => (m.role === "assistant" ? { ...m, html: renderMarkdownSafe(m.content) } : m));
+}
+
 // Maps a thrown chat error to a human-readable, machine-routable body. Never a
 // bare 500 — the client always gets {ok:false, code, error} it can render.
 function chatErrorResponse(err: unknown): PanelResponse {
@@ -152,7 +161,8 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
     }
     try {
       const r = await ctx.chat(b.message, ctx.now());
-      return { status: 200, contentType: "application/json", body: JSON.stringify({ reply: r.reply, threadId: r.threadId }) };
+      const body = { reply: r.reply, replyHtml: renderMarkdownSafe(r.reply), threadId: r.threadId };
+      return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
     } catch (err) {
       return chatErrorResponse(err);
     }
@@ -160,7 +170,9 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
 
   if (method === "GET" && path === "/api/chat") {
     if (!ctx.chatApi) return NOT_FOUND;
-    return { status: 200, contentType: "application/json", body: JSON.stringify(ctx.chatApi.getActive()) };
+    const active = ctx.chatApi.getActive();
+    const body = { ...active, messages: withRenderedHtml(active.messages) };
+    return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
   }
 
   if (method === "POST" && path === "/api/chat/new") {
@@ -176,7 +188,9 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
   if (method === "POST" && path === "/api/chat/open") {
     if (!ctx.chatApi) return NOT_FOUND;
     const b = req.body as { id: string };
-    return { status: 200, contentType: "application/json", body: JSON.stringify(ctx.chatApi.openThread(b.id)) };
+    const opened = ctx.chatApi.openThread(b.id);
+    const body = { ...opened, messages: withRenderedHtml(opened.messages) };
+    return { status: 200, contentType: "application/json", body: JSON.stringify(body) };
   }
 
   return NOT_FOUND;

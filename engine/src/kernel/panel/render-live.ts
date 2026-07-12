@@ -1,15 +1,6 @@
 import type { PanelLayout, PanelNode } from "./layout.js";
 import type { PanelData } from "./data.js";
-
-// Copied from render.ts — not exported there, so duplicated here.
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+import { escapeHtml } from "./render.js";
 
 function card(title: string, bodyHtml: string): string {
   return `<section class="card"><h2>${escapeHtml(title)}</h2>${bodyHtml}</section>`;

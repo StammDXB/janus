@@ -7,6 +7,7 @@ import { handlePanelRequest, type PanelServerCtx, type PanelRequest } from "../s
 import { KillswitchEngagedError } from "../src/kernel/control/killswitch.js";
 import { BudgetExceededError } from "../src/kernel/control/budget.js";
 import { PersonalRealmCloudWallError } from "../src/kernel/model/realm-guard.js";
+import type { PanelChatApi } from "../src/kernel/panel/chat-binding.js";
 
 function makeScratch(): string {
   const d = mkdtempSync(join(tmpdir(), "janus-chat-errors-"));
@@ -142,6 +143,70 @@ describe("POST /api/chat — error-surfacing contract", () => {
       expect(res.status).toBe(200);
       const b = JSON.parse(res.body) as { reply: string };
       expect(b.reply).toBe("echo: hello");
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it("success reply carries replyHtml with rendered markdown", async () => {
+    const d = makeScratch();
+    try {
+      const ctx = fakeCtx(d, {
+        chat: async (msg) => ({ reply: `**bold ${msg}**`, model: "fake" }),
+      });
+      const res = await handlePanelRequest(chatReq("hi"), ctx);
+      const b = JSON.parse(res.body) as { replyHtml: string };
+      expect(b.replyHtml).toContain("<strong>bold hi</strong>");
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+});
+
+function fakeChatApi(messages: { role: "user" | "assistant"; content: string; ts: string }[]): PanelChatApi {
+  return {
+    send: async (msg) => ({ reply: msg, model: "fake", threadId: "t-1" }),
+    getActive: () => ({ threadId: "t-1", messages }),
+    newThread: () => ({ threadId: "t-2" }),
+    openThread: () => ({ threadId: "t-1", messages }),
+    listThreads: () => [],
+  };
+}
+
+describe("thread messages carry server-rendered html for assistant turns", () => {
+  it("GET /api/chat: assistant messages gain html; user messages do not", async () => {
+    const d = makeScratch();
+    try {
+      const chatApi = fakeChatApi([
+        { role: "user", content: "**not bold**", ts: "2026-06-24T00:00:00Z" },
+        { role: "assistant", content: "**bold**", ts: "2026-06-24T00:00:01Z" },
+      ]);
+      const ctx = fakeCtx(d, { chatApi });
+      const res = await handlePanelRequest(
+        { method: "GET", path: "/api/chat", query: { token: "testtoken" } },
+        ctx,
+      );
+      const b = JSON.parse(res.body) as { messages: { role: string; content: string; html?: string }[] };
+      expect(b.messages[0].html).toBeUndefined();
+      expect(b.messages[1].html).toContain("<strong>bold</strong>");
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it("POST /api/chat/open: assistant messages gain html", async () => {
+    const d = makeScratch();
+    try {
+      const chatApi = fakeChatApi([
+        { role: "assistant", content: "# Title", ts: "2026-06-24T00:00:00Z" },
+      ]);
+      const ctx = fakeCtx(d, { chatApi });
+      const res = await handlePanelRequest(
+        { method: "POST", path: "/api/chat/open", query: { token: "testtoken" }, body: { id: "t-1" } },
+        ctx,
+      );
+      const b = JSON.parse(res.body) as { messages: { html?: string }[] };
+      expect(b.messages[0].html).toContain("<h1>Title</h1>");
     } finally {
       rmSync(d, { recursive: true, force: true });
     }
