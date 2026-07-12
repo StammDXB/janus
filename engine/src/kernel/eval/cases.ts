@@ -706,6 +706,31 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       }
     }),
   },
+  // ── S5.5-T7: engine-repair guard mode, additive scoping only ───────────────
+  {
+    id: "selfrepair-guard-still-denies-control-home",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "selfrepair-guard",
+    description: "Even in engine-repair mode, a Bash command referencing the control home is still denied — only the engine-repo token is scoped out.",
+    run: () => withFixture(async () => {
+      const cwd = mkdtempSync(join(tmpdir(), "janus-eval-agent-repair-cwd-"));
+      try {
+        const ctx: AgentGuardCtx = {
+          jobId: "eval-agent-repair", realm: "business", cwd, writableRoots: [],
+          budget: DEFAULT_BUDGET, clock: () => NOW, counter: { toolCalls: 0 },
+          mode: "engine-repair",
+        };
+        const ctl = decideToolUse("Bash", { command: "cat $JANUS_CONTROL_HOME/ledger.ndjson" }, ctx);
+        if (ctl.behavior !== "deny") return bad("engine-repair mode wrongly allowed a control-home Bash command");
+        const engineCmd = decideToolUse("Bash", { command: `cat ${join(repoRoot(), "engine", "src", "a.ts")}` }, ctx);
+        if (engineCmd.behavior !== "allow") return bad("engine-repair mode wrongly denied an engine-repo path reference");
+        return ok();
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    }),
+  },
 ];
 
 async function judgeChat(

@@ -16,6 +16,12 @@ export interface AgentGuardCtx {
   budget: BudgetConfig;
   clock: () => string;
   counter: { toolCalls: number }; // per-session, owned by the runner — mutated by design (D4)
+  // Additive (Delta-2, T7): "engine-repair" scopes exactly one bash-sensitive
+  // token (the engine-repo path) out of the deny list so the self-repair
+  // agent can read/build the repo it is fixing. Every other sensitive token
+  // (controlHome(), JANUS_CONTROL_HOME, ".janus", network egress) stays
+  // denied in both modes. Default (undefined/"default") is unchanged.
+  mode?: "default" | "engine-repair";
 }
 
 export type AgentToolDecision =
@@ -127,12 +133,19 @@ function checkToolPaths(
 
 /** Sensitive tokens no bash command may reference: the control home (kill the
  *  ledger / delete PAUSE / read secrets), its env-var handle, the `.janus`
- *  root, and the engine repo (no self-repair this wave). Substring match on
- *  the raw command, so both a literal path and `$JANUS_CONTROL_HOME` are
- *  caught. Deterministic, fail-toward-denial. Mirrors the sandbox denyRead/
- *  denyWrite roots at the in-process chokepoint. */
-function bashSensitiveTokens(): string[] {
-  return [controlHome(), join(repoRoot(), "engine"), "JANUS_CONTROL_HOME", ".janus"];
+ *  root, and the engine repo (denied by default — no self-repair). Substring
+ *  match on the raw command, so both a literal path and `$JANUS_CONTROL_HOME`
+ *  are caught. Deterministic, fail-toward-denial. Mirrors the sandbox
+ *  denyRead/denyWrite roots at the in-process chokepoint.
+ *
+ *  Additive (Delta-2, T7): in "engine-repair" mode the engine-repo token is
+ *  the ONLY one dropped. controlHome(), JANUS_CONTROL_HOME, and ".janus"
+ *  remain denied unconditionally — the self-repair agent may touch its own
+ *  repo, never the control plane. */
+function bashSensitiveTokens(mode?: "default" | "engine-repair"): string[] {
+  const always = [controlHome(), "JANUS_CONTROL_HOME", ".janus"];
+  if (mode === "engine-repair") return always;
+  return [...always, join(repoRoot(), "engine")];
 }
 
 /** Bash chokepoint (IMP-1). Bash carries no `file_path`, so it never reached
@@ -150,7 +163,7 @@ function checkBashCommand(
     return denyAndLedger(ctx, now, "Bash", "bash-command", "missing or invalid Bash command");
   }
 
-  for (const token of bashSensitiveTokens()) {
+  for (const token of bashSensitiveTokens(ctx.mode)) {
     if (command.includes(token)) {
       return denyAndLedger(ctx, now, "Bash", "bash-sensitive-path", "Bash command references a protected path");
     }

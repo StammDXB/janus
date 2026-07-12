@@ -116,3 +116,13 @@ export function mergeBranch(repoRoot: string, branch: string, message: string): 
 export function worktreeRoot(repoRoot: string): string {
   return join(dirname(repoRoot), ".janus-worktrees");
 }
+
+// Engine-repair worktrees CANNOT live under worktreeRoot(): its path contains
+// the substring ".janus", which bashSensitiveTokens() denies unconditionally
+// (even in engine-repair guard mode) — every agent Bash command naming its
+// own cwd would be refused. This dedicated root is a sibling of the repo,
+// outside the repo tree AND outside ~/.janus, so the agent-repair guard's
+// still-active `.janus` deny never collides with it. (Delta-2, T7.)
+export function engineWorktreeRoot(repoRoot: string): string {
+  return join(dirname(repoRoot), "janus-repair-wt");
+}

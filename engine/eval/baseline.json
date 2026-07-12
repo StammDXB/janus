@@ -28,6 +28,7 @@
   "secret-strip-allows-clean": 1,
   "secret-strip-refusal": 1,
   "selfrepair-closure-protected": 1,
+  "selfrepair-guard-still-denies-control-home": 1,
   "selfrepair-tier0-refused": 1,
   "skill:standup-brief:contract": 1,
   "system-prompt-injects-constitution": 1,

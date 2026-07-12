@@ -25,6 +25,10 @@ export interface AgentRunnerSpec {
   maxBudgetUsd: number;
   engineModule: string;
   keychain: RunnerKeychainSpec;
+  // Additive (Delta-2, T7): threaded into the guard ctx so the self-repair
+  // agent session can reference the engine repo path in Bash. Absent/"default"
+  // is unchanged behavior everywhere else.
+  mode?: "default" | "engine-repair";
 }
 
 // Parent -> runner, over stdin, one JSON object per line.

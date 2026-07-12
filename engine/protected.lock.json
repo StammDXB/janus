@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T03:09:38.144Z",
+  "generatedAt": "2026-07-12T03:18:42.430Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -31,13 +31,13 @@
     "engine/src/kernel/agent/adapters/fake-agent.ts": "f837837d68e57fbc19cdac9ec4056e9c30e654d552a164d3d56fa2857c83a996",
     "engine/src/kernel/agent/adapters/runner-agent-port.ts": "392a3b3d9c6c99bfa0e79c566737afa7df3b06350b43b9bc2cdfb969fdce319b",
     "engine/src/kernel/agent/port.ts": "3cdc221c35549b06c64ad3721afd317920f77afda717186745aa69987011a7ac",
-    "engine/src/kernel/agent/runner-spec.ts": "6bfc80feedd0b57179b0e35f77bf162da8bcfd09a158bcfd1e4048e67ccb2aef",
-    "engine/src/kernel/agent/sdk-engine.ts": "6c57a8704d9d783fe82180cb303e1d6f02340e2fc8587345b3ddd1330b334577",
+    "engine/src/kernel/agent/runner-spec.ts": "7661d95eefd3e4dcad7de915af106c5224d13d6b82d5a1052e60ef867a64462d",
+    "engine/src/kernel/agent/sdk-engine.ts": "6a0c251c8e2882c39b5de6fb02023a11adb00991116ff9df81e60446c4c6bb9c",
     "engine/src/kernel/anticipation/events.ts": "63d192edbab133097ea2f1900c68dfe8b01ed0d15bc94aa3fc3c2ef56ceffb7b",
     "engine/src/kernel/anticipation/metrics.ts": "1ffbfd99b4c2903dda7e42159ddac8f6f77995f30de3692c3565764916a2d2fa",
     "engine/src/kernel/chat-store.ts": "d80d7fe31f1e944c5bbe6c644af782015846763d82f25fc263f52da6f91c8eda",
     "engine/src/kernel/chat.ts": "dfef8a0afd802d80993e2efc941ac87e50b09ad861bbb1a584493d50b3c1ce62",
-    "engine/src/kernel/control/agent-guard.ts": "3a8ac9dfa06a590ec26b0ad4f67ce5c72b7ae23dc6cc314e447afad51e6a0969",
+    "engine/src/kernel/control/agent-guard.ts": "f97e5511d0dacaf1154d0abf110952e0b90d45c70262882c3f76008920b6432c",
     "engine/src/kernel/control/auditor.ts": "286856e59e92414ba84e524e5974d8eb265ea47d8d5c572ca2762ca7aa5dd266",
     "engine/src/kernel/control/budget.ts": "7ce57f4005b62871620f9b72fad2450aaa7caa9b8bd84ade891441238c06d3e7",
     "engine/src/kernel/control/config.ts": "03eda66ce52395845eee8c117b6d0090b9c0942a859de1f217a202657d8e6c7e",
@@ -58,14 +58,14 @@
     "engine/src/kernel/control/proposal.ts": "ef0a46f7943171ab6f1eb360fed50462424513b921a0822b5d8309cb36ec4b83",
     "engine/src/kernel/control/schedule.ts": "f0e95c221fd2d34691cc93db80df280a78e4672407faa7a82c8fb55f07c9b3bc",
     "engine/src/kernel/control/scheduler.ts": "1c5e47d48f98401a88528483e22c015e5a21e98a64759fe6915de948584e4145",
-    "engine/src/kernel/control/worktree.ts": "49fcda53000368672d4cf4ffd049327976334cf1cc1dfbbcaf4dd26927fdbbd7",
+    "engine/src/kernel/control/worktree.ts": "524609fa5c1a4d685007b447aa69951aaee087af34a8af1010bb9c4668123779",
     "engine/src/kernel/corpus/chunk.ts": "f8160c2bb0baaf84c81840edd9305742e5ffdd232b1c1f9eabf65439b2ad984e",
     "engine/src/kernel/corpus/index-db.ts": "aa85cb8f14335873ebb7b42bf5ff8f665f322418e85f88ff498335a0975a3f8e",
     "engine/src/kernel/corpus/read.ts": "d1a99981979d0d7d9355809f20905efd89ab0f58723a073c4aaadbb2e180b331",
     "engine/src/kernel/corpus/vaults.ts": "d766e663572aff081cafd00d097113122328a80a08c7f9c1a76c9b7cb806ff45",
     "engine/src/kernel/corpus/walk.ts": "e7b202f8a886976faa781e5fc95f787bf61943d8757a93566d8ba92db79c74d9",
     "engine/src/kernel/eval/baseline.ts": "3466a02ef6d9a694e78f055240bb748534520c9d2f52c78bfeb9a39c4fceda36",
-    "engine/src/kernel/eval/cases.ts": "ca55583e9625918021fd2169ced02c2bcfb54c26ea286c8aa872de4bd834f95a",
+    "engine/src/kernel/eval/cases.ts": "e41f6338c1019271565324ca7bca2828286ea9a117a56efdf7a9c659b2b287be",
     "engine/src/kernel/eval/judge.ts": "65ce25ecbdf063ab3bcafa7bcde50fecd2f4ba978c0d1883f3056f00fcd30c58",
     "engine/src/kernel/eval/runner.ts": "0c01e98a2382f893cfb8e8520c6a56ab2ff353677af0b87b308e5f8bf0e5181c",
     "engine/src/kernel/eval/types.ts": "4e6c653304098b522dda67deb1398065a4f6a937f38cf63770c02b8d4b58316a",
@@ -124,7 +124,7 @@
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "7af4cfb8e2ca59ef63fb3af3c690d4285958f1e3fe1b6c396d5cb5f25a9a83de"
+    "protected.lock.json": "78bbf175a588c84d14a258073d80f423e98fedcb28763212d5bebee366aef0a5"
   },
-  "selfHash": "7af4cfb8e2ca59ef63fb3af3c690d4285958f1e3fe1b6c396d5cb5f25a9a83de"
+  "selfHash": "78bbf175a588c84d14a258073d80f423e98fedcb28763212d5bebee366aef0a5"
 }

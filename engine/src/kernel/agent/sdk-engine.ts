@@ -97,6 +97,7 @@ function buildGuardCtx(spec: AgentRunnerSpec): AgentGuardCtx {
     budget: loadControlConfig().budget,
     clock: () => new Date().toISOString(),
     counter: { toolCalls: 0 },
+    mode: spec.mode,
   };
 }
 
