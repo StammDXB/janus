@@ -37,6 +37,11 @@ export function launchdPlistPath(home: string, jobId: string): string {
 }
 
 // Pure renderer. ProgramArguments invoke: <tsx> <cli> schedule run <jobId> --data <dataRoot>.
+// Hour/Minute below are LOCAL time (launchd's StartCalendarInterval has no timezone
+// field — it always fires in the machine's local zone, e.g. Dubai for this operator).
+// Documented launchd behavior: if the Mac is asleep at the scheduled moment, the
+// missed interval is coalesced and fires once on wake — no code needed here, this
+// is why a sleeping laptop still gets its 08:40 observe / 09:00 anticipate run.
 export function renderLaunchdPlist(args: {
   jobId: string; tsxPath: string; cliPath: string; dataRoot: string; hour: number; minute: number;
 }): string {

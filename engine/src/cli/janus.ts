@@ -982,20 +982,25 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
   }
 
   schedule.command("register")
-    .description("register a nightly reflect+reindex job (AUTO)")
+    .description("register a self-scheduled job (reflect-reindex, observe, or anticipate) (AUTO)")
     .argument("<id>", "job id (slug)")
     .requiredOption("--realm <realm>", "business | personal")
+    .option("--kind <kind>", "reflect-reindex | observe | anticipate", "reflect-reindex")
     .option("--hour <h>", "hour 0-23", "3")
     .option("--minute <m>", "minute 0-59", "0")
+    .option("--source <dir>", "transcript source dir (observe jobs only)")
     .option("--data <path>", "data root")
     .action(async (id: string, opts) => {
       const dataRoot = resolveDataRoot({ dataRoot: opts.data });
       const realm = resolveRealm(opts.realm);
       const now = new Date().toISOString();
       const hour = Number(opts.hour), minute = Number(opts.minute);
-      const job: ScheduledJob = { id, kind: "reflect-reindex", realm,
-        cadence: `nightly@${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
-        hour, minute, actionClass: "AUTO", createdAt: now };
+      const kind = opts.kind as ScheduledJob["kind"];
+      const cadenceLabel = kind === "reflect-reindex" ? "nightly" : "daily";
+      const job: ScheduledJob = { id, kind, realm,
+        cadence: `${cadenceLabel}@${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+        hour, minute, actionClass: "AUTO", createdAt: now,
+        ...(kind === "observe" && opts.source ? { params: { sourceDir: opts.source as string } } : {}) };
       await withLock(dataRoot, "cli:schedule", now, () => {
         registerJob(dataRoot, job);
         appendLedger({ type: "schedule-registered", detail: id, autonomyLevel: "AUTO", payload: { realm, cadence: job.cadence } }, now);
