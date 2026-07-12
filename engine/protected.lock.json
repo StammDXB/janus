@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T03:40:28.336Z",
+  "generatedAt": "2026-07-12T03:57:59.043Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -14,6 +14,7 @@
   ],
   "fileList": [
     "engine/src/cli/do-command.ts",
+    "engine/src/cli/engine-commands.ts",
     "engine/src/cli/fix-command.ts",
     "engine/src/cli/janus.ts",
     "engine/src/kernel/agent/adapters/**",
@@ -22,11 +23,12 @@
     "engine/src/kernel/panel/server-core.ts"
   ],
   "files": {
-    "engine/scripts/gen-protected-lock.ts": "359da91c9f59002338504a3d3cf49885cc8f99f903a6cde569be69ec6ab4b8c2",
+    "engine/scripts/gen-protected-lock.ts": "5bc6d00ed9070952d8f9eee235edcd3004f9a04ef676072267c9d56ea708a32b",
     "engine/src/cli/do-command.ts": "f8db4eee6c503d67a67f037509feabfe7929d759a95bcd9999878c8c8d166087",
+    "engine/src/cli/engine-commands.ts": "2c7f3d5e7a5d2bc8385bc70d58913e5f80a6ba2e1b52841641e63681294db27e",
     "engine/src/cli/fix-command.ts": "f4d4b58c96627fc1e38a1b77e5f75411ac22c30a8f980ad93f0333a6ed79d363",
     "engine/src/cli/init.ts": "19f88eddd77aa99bbc9345abeab0fea8dcf4db36070f0b1cc0f01466034af31c",
-    "engine/src/cli/janus.ts": "940fa69fae73f37600e8f8d0fc0fdc565dfc56d1c1146f6bc634f4a872f0426e",
+    "engine/src/cli/janus.ts": "de0eff572318222338067fd2493accff5295035006800cddfc701a46fb5ba326",
     "engine/src/config/load-constitution.ts": "9299250f72b1216520e5b428d9ad44fd7e8cb6cff2e91ececb4bab942e490546",
     "engine/src/config/paths.ts": "6547461c127ecf3501241d8b1866fab54b61f2d4e34f6132138b41d46d35e7c7",
     "engine/src/kernel/agent/adapters/claude-agent.ts": "5864cef121fac1296fa27638fe1db84cccdcf9ffc07adedeb0343568331bf567",
@@ -111,13 +113,14 @@
     "engine/src/kernel/panel/token.ts": "639631624ad139fbcdd6d6c1e31d57465d60be40eb773b2810b2564fdbdab82c",
     "engine/src/kernel/prompt.ts": "e0554a4e846cac23672dabcef5985fc8718d8331a06af69b3478bbb5c1d08eb8",
     "engine/src/kernel/realm.ts": "1541286f7f11359a09e001ddf24049e2ccdcdd9082c65e1c6af666ab8c3759e2",
+    "engine/src/kernel/selfrepair/apply.ts": "849e01d5ce62f01a4b5d5ba5c640adaf4f1b72121b5f2dea173ad80c2f2d15ba",
     "engine/src/kernel/selfrepair/classify.ts": "c476acefc39eb5cd5cdb87facf4e99c37dd9338f74cd78e9f7d0e5d0f525f5cb",
     "engine/src/kernel/selfrepair/lock.ts": "c3332f7f6dc1b6c36c920368949a184e17bfbd791b7e8f710c35cd233708986d",
     "engine/src/kernel/selfrepair/preflight.ts": "e84b712788d0001c7f27155fafa02f785bb33f93ab0e390bc1d04da5d50c2e54",
     "engine/src/kernel/selfrepair/proposal.ts": "e28b3327638361f883075dc5570217432af89ab1268c51b5b6bea6c8db8be9a8",
     "engine/src/kernel/selfrepair/repair.ts": "75d6d5a8c291886cce57ac083adc696c678632e2422005f12856434e1cd8b06c",
     "engine/src/kernel/selfrepair/sandbox.ts": "596f791ed16ddef63e03ac7eaf9c99afc65b449b2ff64d15f84e2338f917201a",
-    "engine/src/kernel/selfrepair/verify.ts": "13400cc5ef16e6b4ec0ea0927c730f8c7cd61386ef22f7ecddb58c97b177acf0",
+    "engine/src/kernel/selfrepair/verify.ts": "9f1ef733d873987ddbf2f9949d4ba07959c58aa8ce7e8922ed402fabbb87cc7a",
     "engine/src/kernel/skills/author.ts": "5bc914fc34821e45149ae7f2aa29bac99cc5b2ddb9fb5fddbdb656368fcbe8e2",
     "engine/src/kernel/skills/skill.ts": "601883e7259e8c7f31dcf395aa811717253cb24da8e021d0d7afe2829b83528f",
     "engine/src/kernel/tools/corpus-tools.ts": "4168a026ebeea38f8b5e548f911c990848837bf9f75e190007975270a1c191e6",
@@ -129,7 +132,7 @@
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "aa0c0cae0ee5b90ae72f6730a2fd1290adaaafbd1bf6c490359a85a0dd544c93"
+    "protected.lock.json": "ab162815225f42e0cf4d6d77c4b22d76f86eb208f51a744aed37bfe2f0815f4c"
   },
-  "selfHash": "aa0c0cae0ee5b90ae72f6730a2fd1290adaaafbd1bf6c490359a85a0dd544c93"
+  "selfHash": "ab162815225f42e0cf4d6d77c4b22d76f86eb208f51a744aed37bfe2f0815f4c"
 }

@@ -97,6 +97,22 @@ function relFromEngine(recordPath: string): string | undefined {
   return normalized.startsWith(ENGINE_TEST_PREFIX) ? normalized.slice("engine/".length) : undefined;
 }
 
+// Vite's own cacheDir defaults to `<root>/.vite` (or `<root>/node_modules/.vite`
+// when node_modules exists) and is NOT redirected by VITEST_CACHE_DIR/TMPDIR
+// (those only cover Vite's dep-optimizer scratch space) — vitest writes its
+// own results cache there (`.vite/vitest/results.json`) as an untracked side
+// effect of simply running tests. Left in place, that file would show up as a
+// new untracked file in every subsequent `git diff` against the very tree
+// verify just checked, corrupting the apply-time hash re-derivation (T10)
+// with an artifact that has nothing to do with the candidate's actual
+// change. Every vitest invocation this module makes purges it immediately
+// after — pristine copies are disposable anyway, but the live candidate
+// worktree must come out of verification exactly as it went in, plus only
+// the candidate's own diff.
+function purgeViteCache(targetRoot: string): void {
+  rmSync(join(targetRoot, "engine", ".vite"), { recursive: true, force: true });
+}
+
 function runVitestFile(args: {
   repoRoot: string;
   targetRoot: string;
@@ -109,6 +125,7 @@ function runVitestFile(args: {
     [vitestBinPath(), ...vitestArgs(args.repoRoot, args.targetRoot, [args.testFileAbs])],
     { cwd: args.targetRoot, env: args.env, profile: args.profile },
   );
+  purgeViteCache(args.targetRoot);
   return { ok: res.code === 0, output: res.stdout + res.stderr };
 }
 
