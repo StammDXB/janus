@@ -6,6 +6,7 @@ import { loadWebAllowlist } from "./web/allowlist.js";
 import { isPaused } from "./control/killswitch.js";
 import { loadDailySpend, dayKey } from "./control/budget.js";
 import { listJobs } from "./control/schedule.js";
+import { wrapUntrusted } from "./agent/quarantine.js";
 import { retrieveMemory } from "./memory/retrieve.js";
 import { listSkills, readSkill } from "./skills/skill.js";
 import { readFoundation } from "./onboarding/profile.js";
@@ -98,9 +99,15 @@ function renderCorpusBlock(dataRoot: string, realm: Realm, queryText: string): s
       const snippet = h.snippet.replace(/\s+/g, " ").trim().slice(0, SNIPPET_MAX);
       return `- ${h.vault}/${h.relPath}:${h.startLine}${heading} — ${snippet}`;
     });
+    // Fence the injected snippets: they are vault-document content (potentially
+    // poisoned) landing directly in the system prompt. Un-fenced, an injected
+    // instruction inside a doc reads as trusted context. This is the same
+    // untrusted-data fence corpus.read/search apply at the tool boundary — the
+    // prompt-injection path the earlier review flagged as still open here.
+    const fenced = wrapUntrusted("operator corpus (mounted vaults, top hits)", lines.join("\n"));
     return [
       "## Possibly relevant files (from the operator's mounted vaults — read-only)",
-      ...lines,
+      fenced,
       awareness,
     ].join("\n");
   } catch {
