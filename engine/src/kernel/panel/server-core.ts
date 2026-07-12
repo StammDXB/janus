@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Realm } from "../realm.js";
 import { layoutPath, parseLayout, DEFAULT_LAYOUT, type PanelLayout } from "./layout.js";
 import { gatherPanelData } from "./data.js";
@@ -14,12 +14,38 @@ export interface PanelRequest {
   path: string;
   query: Record<string, string>;
   body?: unknown;
+  cookies?: Record<string, string>;
 }
 
 export interface PanelResponse {
   status: number;
   contentType: string;
   body: string;
+  setCookie?: string;
+}
+
+const COOKIE_NAME = "janus_token";
+
+// Timing-safe token check that accepts either the bookmarkable ?token= query
+// param or the HttpOnly cookie set by GET / on first visit (D4) — never both
+// required, either is sufficient.
+export function isAuthorized(
+  query: Record<string, string>,
+  cookies: Record<string, string> | undefined,
+  token: string,
+): boolean {
+  const provided = query.token ?? cookies?.[COOKIE_NAME];
+  if (typeof provided !== "string" || provided.length === 0) return false;
+  const providedBuf = Buffer.from(provided);
+  const tokenBuf = Buffer.from(token);
+  if (providedBuf.length !== tokenBuf.length) return false;
+  return timingSafeEqual(providedBuf, tokenBuf);
+}
+
+// The HttpOnly + SameSite=Strict cookie set on a valid ?token= visit to GET /
+// so the page's own script never has to see or inline the loopback token.
+function tokenCookie(token: string): string {
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict`;
 }
 
 export interface PanelServerCtx {
@@ -86,10 +112,14 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
   if (method === "GET" && path === "/") {
     const layout = loadLayout(ctx);
     const data = await gatherPanelData(ctx.dataRoot, ctx.now(), ctx.realm);
+    // Only the bookmarkable ?token= entry re-issues the cookie — a request
+    // already authorized via cookie has nothing new to set.
+    const setCookie = req.query.token === ctx.token ? tokenCookie(ctx.token) : undefined;
     return {
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderLivePanel(layout, data, ctx.token),
+      body: renderLivePanel(layout, data),
+      setCookie,
     };
   }
 
@@ -161,7 +191,7 @@ const FAVICON: PanelResponse = {
 export async function handlePanelRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<PanelResponse> {
   // Favicon is a harmless browser auto-request — return empty 204 before token check.
   if (req.method === "GET" && req.path === "/favicon.ico") return FAVICON;
-  if (req.query.token !== ctx.token) return FORBIDDEN;
+  if (!isAuthorized(req.query, req.cookies, ctx.token)) return FORBIDDEN;
   try {
     return await routeRequest(req, ctx);
   } catch {

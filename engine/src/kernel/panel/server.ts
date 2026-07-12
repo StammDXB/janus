@@ -35,6 +35,16 @@ function parseBody(raw: string): unknown {
   try { return JSON.parse(raw); } catch { return undefined; }
 }
 
+// Tiny local Cookie-header parser — no new dependency for a one-line split.
+function parseCookies(header: string | undefined): Record<string, string> {
+  if (!header) return {};
+  const pairs = header.split("; ").map((pair): [string, string] => {
+    const idx = pair.indexOf("=");
+    return idx === -1 ? [pair, ""] : [pair.slice(0, idx), pair.slice(idx + 1)];
+  });
+  return Object.fromEntries(pairs);
+}
+
 export async function startPanelServer(args: StartPanelServerArgs): Promise<PanelServerHandle> {
   const { dataRoot, realm, port, token, chat, action, chatApi } = args;
   const nowFn = args.now ?? (() => new Date().toISOString());
@@ -44,13 +54,14 @@ export async function startPanelServer(args: StartPanelServerArgs): Promise<Pane
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const query = Object.fromEntries(url.searchParams.entries());
+    const cookies = parseCookies(req.headers.cookie);
     const rawBody = req.method === "POST" ? await collectBody(req) : "";
     const body = parseBody(rawBody);
 
     let panelRes;
     try {
       panelRes = await handlePanelRequest(
-        { method: req.method ?? "GET", path: url.pathname, query, body },
+        { method: req.method ?? "GET", path: url.pathname, query, body, cookies },
         ctx,
       );
     } catch {
@@ -59,7 +70,9 @@ export async function startPanelServer(args: StartPanelServerArgs): Promise<Pane
       return;
     }
 
-    res.writeHead(panelRes.status, { "content-type": panelRes.contentType });
+    const headers: http.OutgoingHttpHeaders = { "content-type": panelRes.contentType };
+    if (panelRes.setCookie) headers["set-cookie"] = panelRes.setCookie;
+    res.writeHead(panelRes.status, headers);
     res.end(panelRes.body);
   });
 

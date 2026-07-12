@@ -175,9 +175,10 @@ button:hover{background:#253650}
 .toast[hidden]{display:none}
 `;
 
-function buildScript(token: string): string {
+function buildScript(): string {
   return `
-const TOKEN = "${token}";
+// Auth is carried by the HttpOnly janus_token cookie set on first visit — the
+// page script never sees or inlines the loopback token (D4).
 
 // Single renderer: the server builds every card (killswitch, budget, coverage,
 // proposals, ledger, autonomy dial, flight-deck) via renderCockpitNode, keyed
@@ -185,7 +186,7 @@ const TOKEN = "${token}";
 // and swaps it in — no hardcoded card list duplicated here.
 async function refreshState() {
   try {
-    const res = await fetch("/api/cockpit?token=" + TOKEN);
+    const res = await fetch("/api/cockpit");
     if (!res.ok) return;
     const d = await res.json();
     const cockpit = document.getElementById("cockpit");
@@ -222,7 +223,7 @@ document.getElementById("cockpit").addEventListener("click", async function(evt)
     : id ? { id } : {};
   btn.disabled = true;
   try {
-    const res = await fetch("/api/action?token=" + TOKEN, {
+    const res = await fetch("/api/action", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, args }),
@@ -244,7 +245,7 @@ document.querySelectorAll(".operator-actions [data-action]").forEach(function(bt
   btn.addEventListener("click", async function() {
     const name = btn.getAttribute("data-action");
     try {
-      await fetch("/api/action?token=" + TOKEN, {
+      await fetch("/api/action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, args: {} }),
@@ -266,7 +267,7 @@ async function sendMessage() {
   log.appendChild(userEl);
   log.scrollTop = log.scrollHeight;
   try {
-    const res = await fetch("/api/chat?token=" + TOKEN, {
+    const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: msg }),
@@ -323,7 +324,7 @@ function replaceThreadLog(messages) {
 
 async function loadActiveThread() {
   try {
-    const res = await fetch("/api/chat?token=" + TOKEN);
+    const res = await fetch("/api/chat");
     if (!res.ok) return;
     const d = await res.json();
     if (d.messages && d.messages.length > 0) replaceThreadLog(d.messages); // else keep the static welcome
@@ -334,7 +335,7 @@ async function refreshThreadPicker() {
   var picker = document.getElementById("thread-picker");
   if (!picker) return;
   try {
-    const res = await fetch("/api/chat/threads?token=" + TOKEN);
+    const res = await fetch("/api/chat/threads");
     if (!res.ok) return;
     const d = await res.json();
     picker.innerHTML = '<option value="">Threads&hellip;</option>';
@@ -351,7 +352,7 @@ var newChatBtn = document.getElementById("new-chat-btn");
 if (newChatBtn) {
   newChatBtn.addEventListener("click", async function() {
     try {
-      await fetch("/api/chat/new?token=" + TOKEN, {
+      await fetch("/api/chat/new", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
@@ -370,7 +371,7 @@ if (threadPicker) {
     var id = threadPicker.value;
     if (!id) return;
     try {
-      const res = await fetch("/api/chat/open?token=" + TOKEN, {
+      const res = await fetch("/api/chat/open", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: id }),
@@ -391,7 +392,7 @@ setInterval(refreshState, 4000);
 `;
 }
 
-export function renderLivePanel(layout: PanelLayout, data: PanelData, token: string): string {
+export function renderLivePanel(layout: PanelLayout, data: PanelData): string {
   const cockpitCards = layout.panels.map((n) => renderCockpitNode(n, data)).join("\n");
   const operatorActions = buildOperatorActions();
   const realm = (data as unknown as { realm?: string }).realm ?? "";
@@ -420,7 +421,7 @@ export function renderLivePanel(layout: PanelLayout, data: PanelData, token: str
     "</div>",
     "</div>",
     "<div id=\"toast\" class=\"toast\" hidden></div>",
-    `<script>${buildScript(token)}</script>`,
+    `<script>${buildScript()}</script>`,
     "</body></html>",
   ].join("\n");
 }

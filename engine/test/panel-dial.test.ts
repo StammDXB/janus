@@ -48,7 +48,7 @@ describe("panel dial card (dial.json as a live source)", () => {
       ledger: [],
       dial: [{ capability: "external-send", level: "A0" }],
     };
-    const html = renderLivePanel(DEFAULT_LAYOUT, data, "tok123token123token123token12345");
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
     expect(html).toContain("Autonomy dial");
   });
 });
