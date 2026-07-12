@@ -42,7 +42,7 @@ function toMessages(msgs: ThreadMessage[]): Message[] {
  * from a prior process), the ChatSession is hydrated from it — chat survives
  * a daemon restart, not just a browser refresh.
  */
-export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort, events?: PanelEvents): PanelChatApi {
+export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort, events?: PanelEvents, agentPortFactory?: (jobId: string) => import("../agent/port.js").AgentPort): PanelChatApi {
   const onTurn = makeEpisodicOnTurn(dataRoot, realm);
   let activeId = activeThreadId(dataRoot, realm);
   // `now` at the moment a tool call fires is not otherwise reachable inside
@@ -63,6 +63,7 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort, even
     llm,
     onTurn,
     onToolCall,
+    agentPortFactory,
     initialHistory: activeId ? toMessages(readThread(dataRoot, realm, activeId).slice(-HYDRATE_LIMIT)) : undefined,
   });
 
@@ -93,7 +94,7 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort, even
 
     newThread(now: string) {
       activeId = createThread(dataRoot, realm, now);
-      session = new ChatSession({ dataRoot, realm, llm, onTurn, onToolCall });
+      session = new ChatSession({ dataRoot, realm, llm, onTurn, onToolCall, agentPortFactory });
       return { threadId: activeId };
     },
 
@@ -107,6 +108,7 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort, even
         llm,
         onTurn,
         onToolCall,
+        agentPortFactory,
         initialHistory: toMessages(full.slice(-HYDRATE_LIMIT)),
       });
       return { threadId: id, messages: full };

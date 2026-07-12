@@ -1,6 +1,7 @@
 import type { Realm } from "../realm.js";
 import type { AppleRunner } from "../integrations/apple.js";
 import type { LLMPort } from "../model/port.js";
+import type { AgentPort } from "../agent/port.js";
 
 export type ToolAutonomy = "read" | "local-mutation" | "gated";
 
@@ -18,6 +19,11 @@ export interface ToolCtx {
   // Absent in real chat/agent loops (falls back to the real global fetch);
   // tests inject a fake so the suite never touches the real network.
   fetchImpl?: typeof fetch;
+  // Injectable factory for the agent.run (hands) tool: builds a GOVERNED agent
+  // port (killswitch + budget + realm wall + sandbox) for a fresh jobId. Built
+  // in the CLI layer and threaded down so the kernel stays pure. Absent in
+  // pure-read tests, so the tool fails loud with a clear message.
+  agentPortFactory?: (jobId: string) => AgentPort;
 }
 
 export interface Tool {

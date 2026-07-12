@@ -383,7 +383,13 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
       const realm = resolveRealm(opts.realm);
       let session: ChatSession;
       const llm = buildGuardedPort(dataRoot, () => session.getRealm(), "chat");
-      session = new ChatSession({ dataRoot, realm, llm, onTurn: makeEpisodicOnTurn(dataRoot, realm) });
+      session = new ChatSession({
+        dataRoot,
+        realm,
+        llm,
+        onTurn: makeEpisodicOnTurn(dataRoot, realm),
+        agentPortFactory: (jobId: string) => buildGovernedAgentPort(dataRoot, realm, jobId),
+      });
 
       const t = defaultTheme();
       console.log(t.banner());
@@ -1232,7 +1238,7 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
       // unpinned bus is exactly the silent-failure class this wave kills
       // (SSE would show nothing, with no error to surface it).
       const events = makePanelEvents();
-      const chatApi = makePanelChat(dataRoot, realm, llm, events);
+      const chatApi = makePanelChat(dataRoot, realm, llm, events, (jobId: string) => buildGovernedAgentPort(dataRoot, realm, jobId));
       const action = (name: string, a: unknown, n: string) =>
         runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
       const health = () => ({ gitSha: readGitHeadSha(repoRoot()), distHash: distManifestHash(join(repoRoot(), "engine", "dist")) });

@@ -14,6 +14,7 @@ export interface ChatSessionArgs {
   initialHistory?: Message[]; // hydration — e.g. reopening a persisted thread
   onTurn?: (t: { user: string; assistant: string; now: string }) => Promise<void>;
   onToolCall?: (name: string) => void; // live activity feed hook (D3)
+  agentPortFactory?: (jobId: string) => import("./agent/port.js").AgentPort;
 }
 
 export interface SendResult {
@@ -39,6 +40,7 @@ export class ChatSession {
   private history: Message[];
   private onTurn?: (t: { user: string; assistant: string; now: string }) => Promise<void>;
   private onToolCall?: (name: string) => void;
+  private agentPortFactory?: (jobId: string) => import("./agent/port.js").AgentPort;
 
   constructor(args: ChatSessionArgs) {
     this.dataRoot = args.dataRoot;
@@ -47,6 +49,7 @@ export class ChatSession {
     this.history = args.initialHistory ? [...args.initialHistory] : [];
     this.onTurn = args.onTurn;
     this.onToolCall = args.onToolCall;
+    this.agentPortFactory = args.agentPortFactory;
   }
 
   getRealm(): Realm {
@@ -68,7 +71,7 @@ export class ChatSession {
 
   async send(userText: string, now: string): Promise<SendResult> {
     const system = buildSystemPrompt(this.dataRoot, this.realm, userText, now);
-    const ctx = { dataRoot: this.dataRoot, realm: this.realm, now, llm: this.llm };
+    const ctx = { dataRoot: this.dataRoot, realm: this.realm, now, llm: this.llm, agentPortFactory: this.agentPortFactory };
 
     const messages: Message[] = [
       ...this.history,

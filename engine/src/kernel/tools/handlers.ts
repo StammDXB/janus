@@ -25,6 +25,7 @@ import { LlmScorer } from "../memory/scorer.js";
 import { authorEphemeralSkill } from "../skills/author.js";
 import { CORPUS_TOOLS } from "./corpus-tools.js";
 import { KERNEL_WEB_TOOLS } from "./web-tools.js";
+import { AGENT_TOOLS } from "./agent-tools.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -491,4 +492,5 @@ export const V1_TOOLS: Tool[] = [
   memoryRememberTool,
   ...CORPUS_TOOLS,
   ...KERNEL_WEB_TOOLS,
+  ...AGENT_TOOLS,
 ];
