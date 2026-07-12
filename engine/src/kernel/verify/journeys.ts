@@ -66,7 +66,10 @@ export function runJourneyJ1ColdStart(deps: JourneyDeps): JourneyOutcome {
 export function runJourneyJ2MemoryLoop(deps: JourneyDeps): JourneyOutcome {
   const { dataRoot, runCli } = deps;
   const id = "J2-memory-loop";
-  const marker = `verify-marker-${Date.now()}`;
+  // Derive the canary marker from the (unique mkdtemp) data root rather than the
+  // clock: kernel library code must not call Date.now(), and the data root is
+  // already unique per run, so the marker stays collision-free without a clock.
+  const marker = `verify-marker-${dataRoot.replace(/[^a-zA-Z0-9]/g, "").slice(-16)}`;
   const body = `janus verify J2 canary fact ${marker}`;
 
   const initRes = runCli(["init", "--data", dataRoot]);

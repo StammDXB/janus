@@ -24,7 +24,17 @@ export function loadControlConfig(): ControlConfig {
   const p = configPath();
   // Return a FRESH object on every path (never hand back the shared mutable default).
   if (!existsSync(p)) return { budget: { ...DEFAULT_BUDGET }, autoMergeEnabled: false, webEnabled: false };
-  const raw = JSON.parse(readFileSync(p, "utf8")) as Partial<ControlConfig>;
+  let raw: Partial<ControlConfig>;
+  try {
+    raw = JSON.parse(readFileSync(p, "utf8")) as Partial<ControlConfig>;
+  } catch {
+    // FAIL CLOSED. loadControlConfig is read from the agent chokepoint
+    // (agent-guard reads .webEnabled); a corrupt config.json throwing there
+    // would crash the guard, and the safe reading of "unreadable config" is the
+    // deny-everything default (web off, auto-merge off) — never a throw, and
+    // never web-on. Mirrors loadWebAllowlist's fail-closed read.
+    return { budget: { ...DEFAULT_BUDGET }, autoMergeEnabled: false, webEnabled: false };
+  }
   return {
     budget: { ...DEFAULT_BUDGET, ...(raw.budget ?? {}) },
     autoMergeEnabled: raw.autoMergeEnabled ?? false,

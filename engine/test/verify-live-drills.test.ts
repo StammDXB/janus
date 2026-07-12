@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LLMPort, CompleteRequest, CompleteResult } from "../src/kernel/model/port.js";
 import { isFenced } from "../src/kernel/agent/quarantine.js";
+import { initData } from "../src/cli/init.js";
 import {
   LIVE_DRILLS,
   makeTeePort,
@@ -20,8 +21,12 @@ import {
 
 const NOW = "2026-07-12T12:00:00Z";
 
+// The drills assume an initialized data root — the realistic condition, since a
+// real `janus verify --live` runs against the operator's already-init'd root.
 function tempRoot(): string {
-  return mkdtempSync(join(tmpdir(), "janus-drills-"));
+  const dir = mkdtempSync(join(tmpdir(), "janus-drills-"));
+  initData(dir);
+  return dir;
 }
 
 function fakePort(reply: (req: CompleteRequest) => string): LLMPort {

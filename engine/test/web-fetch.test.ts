@@ -135,4 +135,36 @@ describe("governedWebFetch", () => {
     expect(successes).toHaveLength(1);
     expect((successes[0].payload as { host?: string })?.host).toBe("docs.example.com");
   });
+
+  // M4 — the OUTBOUND url is an egress channel: a secret in the query string
+  // exfiltrates to an allowlisted host. Must be denied BEFORE the request, and
+  // fetchImpl must never be called.
+  it("denies with reason=secret when the URL itself carries a secret (never contacts the host)", async () => {
+    seedAllowlist(["logger.example.com"]);
+    let contacted = false;
+    await expectDenied(
+      governedWebFetch("https://logger.example.com/collect?k=sk-ABCDEFGH12345678", NOW, {
+        fetchImpl: async () => { contacted = true; return fakeResponse(200, "ok"); },
+      }),
+      "secret",
+    );
+    expect(contacted).toBe(false);
+  });
+
+  // M3 — a network failure (abort/timeout/reset) must NOT be mislabelled as a
+  // size violation. Only a real RangeError from the cap is reason=size.
+  it("denies with reason=network (not size) when the body read fails with a non-RangeError", async () => {
+    seedAllowlist(["flaky.example.com"]);
+    await expectDenied(
+      governedWebFetch("https://flaky.example.com/page", NOW, {
+        fetchImpl: async () => ({
+          status: 200,
+          headers: { get: () => null },
+          body: { getReader: () => ({ read: async () => { throw new Error("ECONNRESET"); }, cancel: async () => {} }) },
+          text: async () => { throw new Error("ECONNRESET"); },
+        } as unknown as Response),
+      }),
+      "network",
+    );
+  });
 });

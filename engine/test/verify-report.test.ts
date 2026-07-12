@@ -8,6 +8,7 @@ import {
   scrubToken,
   type VerifyResult,
 } from "../src/kernel/verify/report.js";
+import { generatePanelToken } from "../src/kernel/panel/server-core.js";
 
 describe("renderVerifyReport", () => {
   it("renders a PASS/FAIL table with check id, tier, result, and metric", () => {
@@ -30,8 +31,13 @@ describe("renderVerifyReport", () => {
     expect(out).toContain("VERDICT: FAIL");
   });
 
-  it("scrubs a sha256-hex panel-token substring out of the rendered report", () => {
-    const token = "a".repeat(64); // sha256 hex shape, as generatePanelToken() produces
+  it("scrubs a REAL panel token (derived from generatePanelToken, not a hard-coded shape)", () => {
+    // Derive the token from production code so this test breaks if the token's
+    // length or charset ever changes again — the previous version hard-coded
+    // "a".repeat(64) and validated a 64-char shape the system never emits (the
+    // real token is 32 hex chars), so the scrubber silently regressed to a no-op.
+    const token = generatePanelToken("verify-report-test-seed");
+    expect(token).toMatch(/^[0-9a-f]+$/); // guard: still hex
     const results: VerifyResult[] = [
       { id: "panel-dom-audit", tier: 2, result: "SKIPPED", metric: `panel url used token ${token} to authenticate` },
     ];
@@ -40,8 +46,8 @@ describe("renderVerifyReport", () => {
     expect(out).toContain("<redacted>");
   });
 
-  it("scrubs a token=<hex> query-param shape too", () => {
-    const token = "b".repeat(64);
+  it("scrubs a token=<hex> query-param shape too (real 32-char token)", () => {
+    const token = generatePanelToken("verify-report-query-seed");
     const results: VerifyResult[] = [
       { id: "panel-dom-audit", tier: 2, result: "SKIPPED", metric: `http://127.0.0.1:7777/?token=${token}` },
     ];

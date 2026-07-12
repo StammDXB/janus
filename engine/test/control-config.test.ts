@@ -82,4 +82,18 @@ describe("BC9 control config", () => {
     const cfg = loadControlConfig();
     expect(cfg.webEnabled).toBe(false);
   });
+
+  it("FAILS CLOSED on a corrupt config.json — returns the deny-everything default, never throws, never web-on", () => {
+    // loadControlConfig is read from the agent chokepoint (agent-guard reads
+    // .webEnabled). A corrupt file must not crash the guard, and the safe
+    // interpretation of an unreadable config is web OFF, not a throw.
+    const p = configPath();
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, "{ this is not valid json ]]");
+    expect(() => loadControlConfig()).not.toThrow();
+    const cfg = loadControlConfig();
+    expect(cfg.webEnabled).toBe(false);
+    expect(cfg.autoMergeEnabled).toBe(false);
+    expect(cfg.budget.dailyCallCap).toBe(300);
+  });
 });

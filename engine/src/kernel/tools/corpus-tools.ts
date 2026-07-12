@@ -48,7 +48,16 @@ export const corpusSearchTool: Tool = {
       if (hits.length === 0 && !existsSync(corpusIndexPath(ctx.dataRoot))) {
         return { ok: false, error: "corpus index not built — run: janus ingest" };
       }
-      return { ok: true, data: { hits } };
+      // Fence each snippet: search is the PRIMARY untrusted-content vector into
+      // the model (the model searches far more often than it reads full files).
+      // A poisoned vault doc's injected instruction reaches the model verbatim
+      // through a hit's snippet otherwise. Path/heading are our own metadata and
+      // stay plain; only the vault-derived snippet body is fenced as DATA.
+      const fencedHits = hits.map((h) => ({
+        ...h,
+        snippet: wrapUntrusted(`${h.vault}/${h.relPath}`, h.snippet),
+      }));
+      return { ok: true, data: { hits: fencedHits } };
     } catch (e) {
       return wrapError("corpus.search", e);
     }

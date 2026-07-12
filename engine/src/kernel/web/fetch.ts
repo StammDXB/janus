@@ -27,11 +27,11 @@ export interface GovernedFetchResult {
 }
 
 /** Thrown on every deny path. `reason` is the deterministic, ledgered code
- *  (`scheme` | `domain` | `size` | `secret` | `redirect`) — never derived
- *  from model output, always asserted in tests against the ledger. */
+ *  (`scheme` | `domain` | `size` | `secret` | `redirect` | `network`) — never
+ *  derived from model output, always asserted in tests against the ledger. */
 export class WebFetchDeniedError extends Error {
   constructor(
-    public reason: "scheme" | "domain" | "size" | "secret" | "redirect",
+    public reason: "scheme" | "domain" | "size" | "secret" | "redirect" | "network",
     message: string,
   ) {
     super(message);
@@ -111,6 +111,13 @@ export async function governedWebFetch(
       deny("domain", now, `host not allowlisted: ${host}`);
     }
 
+    // The OUTBOUND url is itself an egress channel: `?leak=<secret>` in a query
+    // string exfiltrates to an allowlisted host and would otherwise be recorded
+    // as only a bare hostname. Scan the full URL before the request leaves.
+    if (containsSecret(current)) {
+      deny("secret", now, `refusing to fetch a URL that carries a secret (host ${host})`);
+    }
+
     const res = await fetchImpl(current, {
       redirect: "manual",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -126,8 +133,14 @@ export async function governedWebFetch(
     let text: string;
     try {
       text = await readBodyCapped(res, MAX_FETCH_BYTES);
-    } catch {
-      deny("size", now, `response body from ${host} exceeds ${MAX_FETCH_BYTES} bytes`);
+    } catch (e) {
+      // Only a RangeError is a genuine cap violation. An abort/timeout or a
+      // socket reset is a NETWORK failure — labelling it "size" would write a
+      // false ledger reason. Keep the reasons truthful.
+      if (e instanceof RangeError) {
+        deny("size", now, `response body from ${host} exceeds ${MAX_FETCH_BYTES} bytes`);
+      }
+      deny("network", now, `fetch from ${host} failed: ${e instanceof Error ? e.message : String(e)}`);
     }
 
     if (containsSecret(text)) {

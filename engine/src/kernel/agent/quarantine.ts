@@ -11,15 +11,18 @@ export const FENCE_TAG = "JANUS-UNTRUSTED-DATA-FENCE";
 
 const NEUTRALIZED_TOKEN = "‹fence-token-removed›";
 
-// Literal sentinel strings that must never survive verbatim inside
-// untrusted content — if they did, poisoned content could forge a fake
-// closing fence and "break out" to appear as trusted context.
+// Sentinel strings that must never survive verbatim inside untrusted content —
+// if they did, poisoned content could forge a fake closing fence and "break
+// out" to appear as trusted context. Case-INSENSITIVE (a model reads a
+// lowercase "end untrusted external content" as a real closing fence just as
+// readily) and whitespace-FLEXIBLE (`\s+` so "END  UNTRUSTED" with a double
+// space, or a newline between the words, is still caught).
 const SENTINELS: RegExp[] = [
-  /JANUS-UNTRUSTED-DATA-FENCE/g,
-  /BEGIN UNTRUSTED EXTERNAL CONTENT/g,
-  /END UNTRUSTED EXTERNAL CONTENT/g,
-  /----- untrusted payload begins -----/g,
-  /----- untrusted payload ends -----/g,
+  /JANUS-UNTRUSTED-DATA-FENCE/gi,
+  /BEGIN\s+UNTRUSTED\s+EXTERNAL\s+CONTENT/gi,
+  /END\s+UNTRUSTED\s+EXTERNAL\s+CONTENT/gi,
+  /-----\s*untrusted\s+payload\s+begins\s*-----/gi,
+  /-----\s*untrusted\s+payload\s+ends\s*-----/gi,
 ];
 
 function neutralizeContent(content: string): string {
@@ -29,8 +32,14 @@ function neutralizeContent(content: string): string {
   );
 }
 
+// eslint-disable-next-line no-control-regex -- intentionally stripping control chars
+const CONTROL_AND_BRACKET = /[\x00-\x1f\]]/g;
+
 function sanitizeSource(source: string): string {
-  return source.replace(/[\n\]]/g, " ").trim();
+  // Strip all control chars (incl \r and \n — a lone \r splits the header line
+  // on a terminal) and the `]` that would close the header bracket early, then
+  // neutralize any sentinel a crafted filename/URL might carry.
+  return neutralizeContent(source.replace(CONTROL_AND_BRACKET, " ").trim());
 }
 
 /**

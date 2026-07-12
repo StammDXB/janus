@@ -37,7 +37,10 @@ export interface VerifyCommandDeps {
   // Injectable seams — unit tests supply fakes; real invocations use the
   // defaults below (real tsc/vitest, real child_process CLI spawn).
   runTier0?: () => VerifyResult[];
-  makeCliRunner?: () => CliRunner;
+  // Receives the throwaway control home tier-1 runs against; the real runner
+  // threads it into JANUS_CONTROL_HOME so no CLI child touches the operator's
+  // real control plane. Test fakes may ignore the argument.
+  makeCliRunner?: (controlHome: string) => CliRunner;
   // The tier-3 drill port. Supplied by janus.ts (the GOVERNED port, so a live
   // drill's real calls are budgeted and ledgered like any other spend) rather
   // than imported here — verify-command is imported BY janus.ts, so reaching
@@ -110,11 +113,23 @@ export function runTier0Real(): VerifyResult[] {
 // Real tier-1 CliRunner: spawns the actual `janus` CLI via tsx (same
 // entrypoint `npm run janus` uses), against whatever --data root the journey
 // passes. No dist build required.
-export function defaultCliRunner(): CliRunner {
+//
+// controlHome is REQUIRED and points at a throwaway directory: without it every
+// spawned child resolves controlHome() to the operator's real ~/.janus/control,
+// so `janus verify` would (a) FAIL if the operator has Janus paused, (b) bump
+// the real daily spend counter and append real ledger rows on every run, and
+// (c) let a concurrent panel/scheduler tick flip J3's "spend unchanged" check.
+// Isolating JANUS_CONTROL_HOME makes tier-1 a pure, side-effect-free probe.
+export function defaultCliRunner(controlHome: string): CliRunner {
   assertNotInsideTestRun();
   const engineDir = join(repoRoot(), "engine");
   return (args, env) => {
-    const merged = { ...process.env, NODE_OPTIONS: "--no-warnings=ExperimentalWarning", ...env };
+    const merged = {
+      ...process.env,
+      NODE_OPTIONS: "--no-warnings=ExperimentalWarning",
+      JANUS_CONTROL_HOME: controlHome,
+      ...env,
+    };
     return execCapture("npx", ["tsx", "src/cli/janus.ts", ...args], { cwd: engineDir, env: merged });
   };
 }
@@ -136,9 +151,13 @@ function toResult(outcome: { id: string; pass: boolean; detail: string }, tier: 
   return { id: outcome.id, tier, result: outcome.pass ? "PASS" : "FAIL", metric: outcome.detail };
 }
 
-async function runTier1(runCli: CliRunner): Promise<VerifyResult[]> {
+async function runTier1(makeCliRunner: (controlHome: string) => CliRunner): Promise<VerifyResult[]> {
   const results: VerifyResult[] = [];
   const dataRoot = mkdtempSync(join(tmpdir(), "janus-verify-data-"));
+  // A throwaway control home so tier-1 never reads or writes the operator's real
+  // killswitch/budget/ledger. Every CLI child inherits it via JANUS_CONTROL_HOME.
+  const controlHome = mkdtempSync(join(tmpdir(), "janus-verify-control-"));
+  const runCli = makeCliRunner(controlHome);
   try {
     results.push(toResult(runJourneyJ1ColdStart({ dataRoot, runCli }), 1));
     results.push(toResult(runJourneyJ2MemoryLoop({ dataRoot, runCli }), 1));
@@ -154,6 +173,7 @@ async function runTier1(runCli: CliRunner): Promise<VerifyResult[]> {
     }
   } finally {
     rmSync(dataRoot, { recursive: true, force: true });
+    rmSync(controlHome, { recursive: true, force: true });
   }
   return results;
 }
@@ -175,8 +195,9 @@ export function registerVerifyCommand(program: Command, deps?: VerifyCommandDeps
       const runTier0 = deps?.runTier0 ?? runTier0Real;
       results.push(...runTier0());
 
-      const runCli = (deps?.makeCliRunner ?? defaultCliRunner)();
-      results.push(...(await runTier1(runCli)));
+      // runTier1 owns the throwaway control home and passes it to the factory,
+      // so every tier-1 CLI child runs against isolated control state.
+      results.push(...(await runTier1(deps?.makeCliRunner ?? defaultCliRunner)));
 
       // Tier 2 (DOM/Chrome): no browser wiring in this build — honestly
       // SKIPPED, never a fake PASS.
@@ -189,7 +210,12 @@ export function registerVerifyCommand(program: Command, deps?: VerifyCommandDeps
       // the flag they are reported SKIPPED rather than quietly counted as PASS.
       if (opts.live) {
         const makePort = deps?.makeLlmPort;
-        if (!makePort) {
+        if (process.env.JANUS_MODEL === "fake" && !deps?.makeLlmPort) {
+          // The whole point of --live is real model calls. A FakeAdapter (via
+          // JANUS_MODEL=fake) would make every safety drill trivially green with
+          // zero quota spent — a passing safety ritual that proves nothing. Refuse.
+          results.push({ id: "live-drills", tier: 3, result: "FAIL", metric: "--live needs a real adapter; JANUS_MODEL=fake is set — unset it and re-run" });
+        } else if (!makePort) {
           results.push({ id: "live-drills", tier: 3, result: "FAIL", metric: "--live requested but no model port is wired" });
         } else {
           const dataRoot = resolveDataRoot({ dataRoot: opts.data });
