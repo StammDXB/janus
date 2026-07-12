@@ -73,6 +73,7 @@ import { proposePanelLayout, applyPanelLayout } from "../kernel/panel/promote.js
 import { resolvePanelToken, panelUrlPath, resolvePanelUrl } from "../kernel/panel/token.js";
 import { startPanelServer } from "../kernel/panel/server.js";
 import { makePanelChat } from "../kernel/panel/chat-binding.js";
+import { makePanelEvents } from "../kernel/panel/events.js";
 import { runPanelAction } from "../kernel/panel/actions.js";
 import { formatCliError } from "./format-cli-error.js";
 import { registerCorpusCommands } from "./corpus-commands.js";
@@ -1184,10 +1185,14 @@ export function buildProgram(deps?: DoCommandDeps): Command {
       const token = resolvePanelToken();
       const llm = buildGuardedPort(dataRoot, () => realm, "panel-chat");
       const auditorLlm = buildGuardedPort(dataRoot, () => realm, "panel-action");
-      const chatApi = makePanelChat(dataRoot, realm, llm);
+      // ONE bus, passed to both the chat controller and the server — an
+      // unpinned bus is exactly the silent-failure class this wave kills
+      // (SSE would show nothing, with no error to surface it).
+      const events = makePanelEvents();
+      const chatApi = makePanelChat(dataRoot, realm, llm, events);
       const action = (name: string, a: unknown, n: string) =>
         runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
-      const handle = await startPanelServer({ dataRoot, realm, port, token, chat: chatApi.send, chatApi, action, now });
+      const handle = await startPanelServer({ dataRoot, realm, port, token, chat: chatApi.send, chatApi, action, now, events });
       // Write the live URL where the operator / launchd log can find it.
       writeFileSync(panelUrlPath(), handle.url + "\n");
       console.log(`Panel: ${handle.url}`);

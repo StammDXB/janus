@@ -13,6 +13,7 @@ export interface ChatSessionArgs {
   llm: LLMPort;
   initialHistory?: Message[]; // hydration — e.g. reopening a persisted thread
   onTurn?: (t: { user: string; assistant: string; now: string }) => Promise<void>;
+  onToolCall?: (name: string) => void; // live activity feed hook (D3)
 }
 
 export interface SendResult {
@@ -37,6 +38,7 @@ export class ChatSession {
   private llm: LLMPort;
   private history: Message[];
   private onTurn?: (t: { user: string; assistant: string; now: string }) => Promise<void>;
+  private onToolCall?: (name: string) => void;
 
   constructor(args: ChatSessionArgs) {
     this.dataRoot = args.dataRoot;
@@ -44,6 +46,7 @@ export class ChatSession {
     this.llm = args.llm;
     this.history = args.initialHistory ? [...args.initialHistory] : [];
     this.onTurn = args.onTurn;
+    this.onToolCall = args.onToolCall;
   }
 
   getRealm(): Realm {
@@ -79,6 +82,7 @@ export class ChatSession {
       tools: V1_TOOLS,
       ctx,
       task: "chat",
+      onToolCall: this.onToolCall,
     });
 
     // Append ONLY the user message + final assistant reply to history.

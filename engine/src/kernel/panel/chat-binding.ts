@@ -6,6 +6,7 @@ import type { Realm } from "../realm.js";
 import type { LLMPort, Message } from "../model/port.js";
 import { ChatSession } from "../chat.js";
 import { makeEpisodicOnTurn } from "../memory/episode.js";
+import type { PanelEvents } from "./events.js";
 import {
   appendTurn,
   createThread,
@@ -41,14 +42,27 @@ function toMessages(msgs: ThreadMessage[]): Message[] {
  * from a prior process), the ChatSession is hydrated from it — chat survives
  * a daemon restart, not just a browser refresh.
  */
-export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): PanelChatApi {
+export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort, events?: PanelEvents): PanelChatApi {
   const onTurn = makeEpisodicOnTurn(dataRoot, realm);
   let activeId = activeThreadId(dataRoot, realm);
+  // `now` at the moment a tool call fires is not otherwise reachable inside
+  // the onToolCall(name) callback (its signature is fixed by runToolLoop) —
+  // captured here per in-flight send() so tool-call events still carry a
+  // real ts instead of reaching for Date.now() (this module stays pure).
+  let currentNow = "";
+
+  function emitToolCall(name: string): void {
+    events?.emit({ type: "chat-tool", ts: currentNow, threadId: activeId ?? undefined, tool: name });
+  }
+
+  const onToolCall = events ? emitToolCall : undefined;
+
   let session = new ChatSession({
     dataRoot,
     realm,
     llm,
     onTurn,
+    onToolCall,
     initialHistory: activeId ? toMessages(readThread(dataRoot, realm, activeId).slice(-HYDRATE_LIMIT)) : undefined,
   });
 
@@ -57,10 +71,19 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): Pan
       if (!activeId) {
         activeId = createThread(dataRoot, realm, now);
       }
-      const result = await session.send(msg, now);
-      appendTurn(dataRoot, realm, activeId, { role: "user", content: msg, ts: now });
-      appendTurn(dataRoot, realm, activeId, { role: "assistant", content: result.reply, ts: now });
-      return { reply: result.reply, model: result.model, threadId: activeId };
+      currentNow = now;
+      events?.emit({ type: "chat-start", ts: now, threadId: activeId });
+      try {
+        const result = await session.send(msg, now);
+        appendTurn(dataRoot, realm, activeId, { role: "user", content: msg, ts: now });
+        appendTurn(dataRoot, realm, activeId, { role: "assistant", content: result.reply, ts: now });
+        events?.emit({ type: "chat-done", ts: now, threadId: activeId });
+        return { reply: result.reply, model: result.model, threadId: activeId };
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        events?.emit({ type: "chat-error", ts: now, threadId: activeId, detail });
+        throw err;
+      }
     },
 
     getActive() {
@@ -70,7 +93,7 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): Pan
 
     newThread(now: string) {
       activeId = createThread(dataRoot, realm, now);
-      session = new ChatSession({ dataRoot, realm, llm, onTurn });
+      session = new ChatSession({ dataRoot, realm, llm, onTurn, onToolCall });
       return { threadId: activeId };
     },
 
@@ -78,7 +101,14 @@ export function makePanelChat(dataRoot: string, realm: Realm, llm: LLMPort): Pan
       const full = readThread(dataRoot, realm, id); // throws on an invalid id (chokepoint)
       setActiveThread(dataRoot, realm, id);
       activeId = id;
-      session = new ChatSession({ dataRoot, realm, llm, onTurn, initialHistory: toMessages(full.slice(-HYDRATE_LIMIT)) });
+      session = new ChatSession({
+        dataRoot,
+        realm,
+        llm,
+        onTurn,
+        onToolCall,
+        initialHistory: toMessages(full.slice(-HYDRATE_LIMIT)),
+      });
       return { threadId: id, messages: full };
     },
 

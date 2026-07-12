@@ -27,8 +27,12 @@ export async function runToolLoop(args: {
   ctx: ToolCtx;
   maxRounds?: number;
   task: TaskClass;
+  // Fired with the tool's name right before dispatch — the SSE activity
+  // feed's only hook into the real governed loop (D3). Optional: the loop
+  // behaves identically when omitted.
+  onToolCall?: (name: string) => void;
 }): Promise<{ text: string; model: string }> {
-  const { llm, system, tools, ctx, task } = args;
+  const { llm, system, tools, ctx, task, onToolCall } = args;
   const maxRounds = args.maxRounds ?? 6;
   let msgs: Message[] = [...args.messages];
   let lastModel = "unknown";
@@ -49,6 +53,7 @@ export async function runToolLoop(args: {
 
     // Dispatch the tool (governed: unknown/gated/error are all ToolResult values,
     // never thrown) and feed the result back as a user message.
+    onToolCall?.(req.tool);
     const result = await dispatchTool(req, tools, ctx);
 
     msgs = [

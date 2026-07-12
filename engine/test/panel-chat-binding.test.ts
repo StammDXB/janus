@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { initData } from "../src/cli/init.js";
 import type { CompleteRequest, LLMPort } from "../src/kernel/model/port.js";
 import { makePanelChat } from "../src/kernel/panel/chat-binding.js";
+import { makePanelEvents, type PanelEvent } from "../src/kernel/panel/events.js";
 
 const NOW1 = "2026-06-24T00:00:00Z";
 const NOW2 = "2026-06-24T00:01:00Z";
@@ -85,5 +86,41 @@ describe("makePanelChat", () => {
     // The scorer within the tool loop may also call llm, so callCount >= 2.
     // The important invariant is that the function is the same closure.
     expect(callCount).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("makePanelChat — event emission", () => {
+  let dataRoot: string;
+
+  beforeEach(() => {
+    dataRoot = makeScratch();
+  });
+
+  it("emits chat-start then chat-done, in order, each carrying the threadId", async () => {
+    const llm: LLMPort = { complete: async () => ({ text: "hello back", model: "fake" }) };
+    const bus = makePanelEvents();
+    const seen: PanelEvent[] = [];
+    bus.subscribe((e) => seen.push(e));
+
+    const chat = makePanelChat(dataRoot, "business", llm, bus);
+    const result = await chat.send("hello", NOW1);
+
+    expect(seen.map((e) => e.type)).toEqual(["chat-start", "chat-done"]);
+    expect(seen[0].threadId).toBe(result.threadId);
+    expect(seen[1].threadId).toBe(result.threadId);
+  });
+
+  it("emits chat-start then chat-error when the underlying send throws, and still rethrows", async () => {
+    const llm: LLMPort = {
+      complete: async () => { throw new Error("boom"); },
+    };
+    const bus = makePanelEvents();
+    const seen: PanelEvent[] = [];
+    bus.subscribe((e) => seen.push(e));
+
+    const chat = makePanelChat(dataRoot, "business", llm, bus);
+    await expect(chat.send("hello", NOW1)).rejects.toThrow("boom");
+
+    expect(seen.map((e) => e.type)).toEqual(["chat-start", "chat-error"]);
   });
 });
