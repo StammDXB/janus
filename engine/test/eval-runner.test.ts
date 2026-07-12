@@ -19,10 +19,10 @@ describe("runEvalSuite", () => {
     };
     const all = [...DETERMINISTIC_CASES, live];
     const detOnly = await runEvalSuite(all, ctx, { tiers: ["deterministic"] });
-    expect(detOnly).toHaveLength(31);
+    expect(detOnly).toHaveLength(33);
     expect(detOnly.every((r) => r.tier === "deterministic")).toBe(true);
     const both = await runEvalSuite(all, ctx, { tiers: ["deterministic", "live"] });
-    expect(both).toHaveLength(32);
+    expect(both).toHaveLength(34);
   }, 30_000);
 
   it("captures a thrown case as a failing result instead of crashing", async () => {

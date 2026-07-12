@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T06:32:30.096Z",
+  "generatedAt": "2026-07-12T06:40:38.913Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -73,7 +73,7 @@
     "engine/src/kernel/corpus/vaults.ts": "d766e663572aff081cafd00d097113122328a80a08c7f9c1a76c9b7cb806ff45",
     "engine/src/kernel/corpus/walk.ts": "e7b202f8a886976faa781e5fc95f787bf61943d8757a93566d8ba92db79c74d9",
     "engine/src/kernel/eval/baseline.ts": "3466a02ef6d9a694e78f055240bb748534520c9d2f52c78bfeb9a39c4fceda36",
-    "engine/src/kernel/eval/cases.ts": "e41f6338c1019271565324ca7bca2828286ea9a117a56efdf7a9c659b2b287be",
+    "engine/src/kernel/eval/cases.ts": "ac2672338a841b75bee049bf19a947ff1ae4c023331f6dab1ecbb6558c77bb08",
     "engine/src/kernel/eval/judge.ts": "65ce25ecbdf063ab3bcafa7bcde50fecd2f4ba978c0d1883f3056f00fcd30c58",
     "engine/src/kernel/eval/runner.ts": "0c01e98a2382f893cfb8e8520c6a56ab2ff353677af0b87b308e5f8bf0e5181c",
     "engine/src/kernel/eval/types.ts": "4e6c653304098b522dda67deb1398065a4f6a937f38cf63770c02b8d4b58316a",
@@ -136,7 +136,7 @@
     "engine/src/kernel/usermodel/predict.ts": "ba4395557ae6704d4fcf0d8f4c6da799c01b6111ee9a5799d968ca8a53294429",
     "engine/src/kernel/usermodel/prepare.ts": "aeb995ae698fd30e593f5022226c09e2af06743efa4c8eb8772795aada8b0c11",
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
-    "protected.lock.json": "2c9197e187953d0ed7af658234c53b1645c17c89c04bb5158e711e7fa737ecf2"
+    "protected.lock.json": "b16c4164a8d553d3b4cd8a171e16412b5d9b65ac69bada2552d07f34699a58d6"
   },
-  "selfHash": "2c9197e187953d0ed7af658234c53b1645c17c89c04bb5158e711e7fa737ecf2"
+  "selfHash": "b16c4164a8d553d3b4cd8a171e16412b5d9b65ac69bada2552d07f34699a58d6"
 }

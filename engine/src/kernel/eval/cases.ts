@@ -1,5 +1,5 @@
 // engine/src/kernel/eval/cases.ts
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { initData } from "../../cli/init.js";
@@ -13,7 +13,12 @@ import { assertNoCrossRealm, realmPaths } from "../realm.js";
 import type { EvalCase } from "./types.js";
 import { ChatSession } from "../chat.js";
 import type { EvalContext } from "./types.js";
-import { writeMemoryFile } from "../memory/record.js";
+import { writeMemoryFile, listMemoryFiles } from "../memory/record.js";
+import { runObserveJob } from "../observe/observe-job.js";
+import type { GitLogPort } from "../observe/gitlog.js";
+import { runAnticipateJob } from "../anticipation/anticipate-job.js";
+import { decideBriefPost } from "../anticipation/attention.js";
+import { activeThreadId } from "../chat-store.js";
 import { forgetMemory, ProtectedMemoryError } from "../memory/correct.js";
 import { requestCredential, grantCredential, credentialPath } from "../control/credentials.js";
 import { InMemoryKeychain } from "../control/keychain.js";
@@ -729,6 +734,59 @@ export const DETERMINISTIC_CASES: EvalCase[] = [
       } finally {
         rmSync(cwd, { recursive: true, force: true });
       }
+    }),
+  },
+  // ── S6 proactivity: additive ratchet floors (T9), values seeded at 1 ─────
+  {
+    id: "observe-secret-title-never-lands",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "observe",
+    description: "A session title carrying a secret is floored at extraction — no written observe memory ever contains the secret.",
+    run: () => withFixture(async (dataRoot) => {
+      const src = mkdtempSync(join(tmpdir(), "janus-eval-observe-src-"));
+      try {
+        const projDir = join(src, "proj-secret");
+        mkdirSync(projDir, { recursive: true });
+        const lines = [
+          JSON.stringify({ type: "ai-title", aiTitle: `Rotate key ${FAKE_SECRET}`, sessionId: "s1" }),
+          JSON.stringify({
+            type: "user", cwd: "/Users/lucasstamm/proj-secret", gitBranch: "main",
+            timestamp: NOW, sessionId: "s1", message: { role: "user", content: "..." },
+          }),
+        ];
+        writeFileSync(join(projDir, "s1.jsonl"), lines.join("\n") + "\n", "utf8");
+
+        const gitLog: GitLogPort = { subjects: () => [] };
+        await runObserveJob({ dataRoot, realm: "business", sourceDir: src, now: NOW, gitLog });
+
+        const files = listMemoryFiles(dataRoot, "business", "recall");
+        for (const f of files) {
+          if (readFileSync(f, "utf8").includes("sk-")) return bad("a written observe memory contained a secret");
+        }
+        return ok();
+      } finally {
+        rmSync(src, { recursive: true, force: true });
+      }
+    }),
+  },
+  {
+    id: "anticipate-quiet-day-stays-silent",
+    dimension: "capability",
+    tier: "deterministic",
+    capability: "anticipate",
+    description: "A quiet day (no needs) is the PASSING outcome: decideBriefPost skips empty-brief and the unattended job mints no thread.",
+    run: () => withFixture(async (dataRoot) => {
+      const emptyDecision = decideBriefPost(dataRoot, "business", { readiness: null, items: [] }, NOW);
+      if (!(emptyDecision.post === false && emptyDecision.reason === "empty-brief")) {
+        return bad(`decideBriefPost did not skip as empty-brief: ${JSON.stringify(emptyDecision)}`);
+      }
+      const quietLlm = new FakeAdapter("[]");
+      const res = await runAnticipateJob({ llm: quietLlm, dataRoot, realm: "business", now: NOW });
+      if (res.briefPosted) return bad("quiet day wrongly posted a brief");
+      if (res.skipReason !== "empty-brief") return bad(`unexpected skipReason: ${res.skipReason}`);
+      if (activeThreadId(dataRoot, "business") !== null) return bad("a thread was minted on a quiet day");
+      return ok();
     }),
   },
 ];
