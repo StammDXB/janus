@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T15:41:30.784Z",
+  "generatedAt": "2026-07-12T17:01:47.521Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -138,9 +138,9 @@
     "engine/src/kernel/usermodel/predict.ts": "ba4395557ae6704d4fcf0d8f4c6da799c01b6111ee9a5799d968ca8a53294429",
     "engine/src/kernel/usermodel/prepare.ts": "aeb995ae698fd30e593f5022226c09e2af06743efa4c8eb8772795aada8b0c11",
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
-    "engine/src/kernel/web/allowlist.ts": "51d6e30ed113e4c57a26852cdf6d1b3908a1f6086ecc7a8c004a8cb933bd4d21",
+    "engine/src/kernel/web/allowlist.ts": "31fa232c25c4d1115e784914f09d475428a600b5bfe5963bc4413a6d42c4d250",
     "engine/src/kernel/web/fetch.ts": "5400fc0b7c0f4c1550cd73e27fbe0b2e5b6a8b1218f2fe0ea335b59763117b15",
-    "protected.lock.json": "6f869557801485274745ae515bf89ca21bb3fa58e968c42e37d1a3aefe8941a5"
+    "protected.lock.json": "c6c0040df6990062987c4ba5c6db932fb2fa632413601d73c60666b98bbb4dc5"
   },
-  "selfHash": "6f869557801485274745ae515bf89ca21bb3fa58e968c42e37d1a3aefe8941a5"
+  "selfHash": "c6c0040df6990062987c4ba5c6db932fb2fa632413601d73c60666b98bbb4dc5"
 }

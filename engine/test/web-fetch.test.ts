@@ -68,6 +68,12 @@ describe("hostAllowed", () => {
   it("matches an exact host", () => {
     expect(hostAllowed({ allow: ["example.com"] }, "example.com")).toBe(true);
   });
+
+  it("bare '*' is an open-web match-all; absent it still denies by default", () => {
+    expect(hostAllowed({ allow: ["*"] }, "anything.example.org")).toBe(true);
+    expect(hostAllowed({ allow: ["*"] }, "evil.com")).toBe(true);
+    expect(hostAllowed({ allow: ["example.com"] }, "evil.com")).toBe(false);
+  });
 });
 
 describe("governedWebFetch", () => {

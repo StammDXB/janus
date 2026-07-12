@@ -39,6 +39,12 @@ export function hostAllowed(list: WebAllowlist, host: string): boolean {
   const h = host.toLowerCase();
   return list.allow.some((pattern) => {
     const p = pattern.toLowerCase();
+    // Bare "*" is an explicit OPEN-WEB match-all — the operator opting out of
+    // the host allowlist entirely. Deny-by-default still holds when "*" is
+    // absent, and the structural web defenses (https-only, size cap, secret
+    // scan, untrusted-content fence, redirect re-validation, ledger) apply on
+    // every fetch regardless, so open web is bounded, not ungoverned.
+    if (p === "*") return true;
     if (p.startsWith("*.")) {
       const suffix = p.slice(1); // ".docs.example.com"
       return h.length > suffix.length && h.endsWith(suffix);
