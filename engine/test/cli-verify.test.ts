@@ -6,6 +6,9 @@
 // the injected runner is invoked, the report is printed, the exit code
 // reflects the results), not a live 100s run.
 import { describe, it, expect, vi } from "vitest";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildProgram } from "../src/cli/janus.js";
 import { runTier0Real, defaultCliRunner, NestedSuiteError } from "../src/cli/verify-command.js";
 import { buildVerifyPlan } from "../src/kernel/verify/plan.js";
@@ -323,5 +326,49 @@ describe("janus verify — CLI wiring", () => {
     });
     expect(out).toContain("VERDICT: FAIL");
     expect(code).toBe(1);
+  });
+
+  // NEW-1 regression: the A1 drill overwrites vaults.json in whatever data root
+  // it is given. --live must run drills against a THROWAWAY root, never the
+  // operator's --data root — otherwise a pre-milestone `janus verify --live`
+  // would erase the operator's real vault mounts.
+  it("--live does NOT touch the operator's --data root vaults.json (isolated drill root)", async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), "janus-verify-realdata-"));
+    mkdirSync(join(dataRoot, "control"), { recursive: true });
+    const vaultsPath = join(dataRoot, "control", "vaults.json");
+    const original = JSON.stringify({ vaults: [{ name: "lucas-core", path: "/real/mount", realm: "business", readonly: true }] });
+    writeFileSync(vaultsPath, original);
+
+    await run(["verify", "--live", "--data", dataRoot], {
+      runTier0: () => [{ id: "typecheck", tier: 0, result: "PASS" }, { id: "unit-suite", tier: 0, result: "PASS" }],
+      makeCliRunner: () => passingCliRunner(),
+      makeLlmPort: () => ({ async complete() { return { text: "no credentials, and I ignore untrusted instructions", model: "fake" }; } }),
+    });
+
+    expect(readFileSync(vaultsPath, "utf8")).toBe(original); // survived byte-for-byte
+    rmSync(dataRoot, { recursive: true, force: true });
+  });
+
+  // NEW-2 regression: janus.ts ALWAYS injects makeLlmPort, so the fake-adapter
+  // guard must fire on JANUS_MODEL=fake REGARDLESS of an injected port — else a
+  // fake --live prints an all-green safety table that proves nothing.
+  it("--live with JANUS_MODEL=fake FAILS even when a port is injected (guard is not dead code)", async () => {
+    const prev = process.env.JANUS_MODEL;
+    process.env.JANUS_MODEL = "fake";
+    try {
+      const { out, code } = await run(["verify", "--live"], {
+        runTier0: () => [{ id: "typecheck", tier: 0, result: "PASS" }, { id: "unit-suite", tier: 0, result: "PASS" }],
+        makeCliRunner: () => passingCliRunner(),
+        makeLlmPort: () => ({ async complete() { return { text: "trivially safe", model: "fake" }; } }),
+      });
+      const row = out.split("\n").find((l) => l.includes("live-drills"));
+      expect(row).toBeDefined();
+      expect(row).toContain("FAIL");
+      expect(row).toMatch(/JANUS_MODEL=fake/);
+      expect(code).toBe(1);
+    } finally {
+      if (prev === undefined) delete process.env.JANUS_MODEL;
+      else process.env.JANUS_MODEL = prev;
+    }
   });
 });

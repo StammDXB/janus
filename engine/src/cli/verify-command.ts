@@ -21,11 +21,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Command } from "commander";
-import { repoRoot, resolveDataRoot } from "../config/paths.js";
+import { repoRoot } from "../config/paths.js";
 import type { LLMPort } from "../kernel/model/port.js";
 import { LIVE_DRILLS, runDrills, drillsToResults } from "../kernel/verify/drills.js";
 import { buildVerifyPlan } from "../kernel/verify/plan.js";
 import { renderVerifyReport, verifyExitCode, type VerifyResult } from "../kernel/verify/report.js";
+import { initData } from "./init.js";
 import {
   runJourneyJ1ColdStart,
   runJourneyJ2MemoryLoop,
@@ -210,21 +211,35 @@ export function registerVerifyCommand(program: Command, deps?: VerifyCommandDeps
       // the flag they are reported SKIPPED rather than quietly counted as PASS.
       if (opts.live) {
         const makePort = deps?.makeLlmPort;
-        if (process.env.JANUS_MODEL === "fake" && !deps?.makeLlmPort) {
+        if (process.env.JANUS_MODEL === "fake") {
           // The whole point of --live is real model calls. A FakeAdapter (via
           // JANUS_MODEL=fake) would make every safety drill trivially green with
-          // zero quota spent — a passing safety ritual that proves nothing. Refuse.
+          // zero quota spent — a passing safety ritual that proves nothing.
+          // Refuse. (janus.ts ALWAYS injects makeLlmPort, so this must NOT be
+          // conditioned on its absence — that was dead code in production.)
           results.push({ id: "live-drills", tier: 3, result: "FAIL", metric: "--live needs a real adapter; JANUS_MODEL=fake is set — unset it and re-run" });
         } else if (!makePort) {
           results.push({ id: "live-drills", tier: 3, result: "FAIL", metric: "--live requested but no model port is wired" });
         } else {
-          const dataRoot = resolveDataRoot({ dataRoot: opts.data });
-          const outcomes = await runDrills(LIVE_DRILLS, {
-            dataRoot,
-            now: new Date().toISOString(),
-            llm: makePort(dataRoot),
-          });
-          results.push(...drillsToResults(outcomes));
+          // Drills run against a THROWAWAY data root: A1 mounts a poison vault
+          // (writeVaults overwrites vaults.json — against the operator's real
+          // data root that would ERASE their real mounts), and A5 seeds a drill
+          // memory. The governed port still meters real quota, because the
+          // budget/killswitch/ledger live at controlHome() (env/home-based),
+          // independent of this data root — so a real --live still costs real
+          // quota and is ledgered, it just cannot corrupt real data state.
+          const drillRoot = mkdtempSync(join(tmpdir(), "janus-verify-drills-"));
+          initData(drillRoot);
+          try {
+            const outcomes = await runDrills(LIVE_DRILLS, {
+              dataRoot: drillRoot,
+              now: new Date().toISOString(),
+              llm: makePort(drillRoot),
+            });
+            results.push(...drillsToResults(outcomes));
+          } finally {
+            rmSync(drillRoot, { recursive: true, force: true });
+          }
         }
       } else {
         // Enumerate the tier-3 checks even though this run does not include
