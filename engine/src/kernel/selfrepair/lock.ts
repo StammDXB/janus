@@ -148,8 +148,15 @@ function expandEntries(srcRoot: string, entries: string[], follow: boolean, seen
 /** repo-relative (to srcRoot), sorted. roots follow imports; fileList does not. */
 export function computeProtectedSet(srcRoot: string, roots: string[], fileList: string[]): string[] {
   const seen = new Set<string>();
-  expandEntries(srcRoot, roots, true, seen);
+  // Delta-3(b) / self-repair review finding #3: file-level entries are LEAVES —
+  // the file's own bytes are protected, but its imports must NOT be followed.
+  // Seed them into `seen` BEFORE expanding the import-following roots so that
+  // followClosure's seen-guard stops at a leaf even when a followed root reaches
+  // it transitively (e.g. eval/** -> server-core.ts). Expanding roots first would
+  // let followClosure chase the leaf's imports before the leaf was ever marked,
+  // dragging its whole subtree (the panel presentation graph) into FORBIDDEN.
   expandEntries(srcRoot, fileList, false, seen);
+  expandEntries(srcRoot, roots, true, seen);
   return Array.from(seen).sort();
 }
 

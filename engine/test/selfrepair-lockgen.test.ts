@@ -17,6 +17,21 @@ describe("computeProtectedSet", () => {
     expect(set).toEqual(["a.ts", "b.ts", "c.ts", "d.ts"]);
     expect(set).not.toContain("e.ts");
   });
+
+  // Finding #3 (self-repair security review): a file-level entry is a LEAF —
+  // its own bytes are protected, but its imports must NEVER be followed, even
+  // when the same file is also reachable transitively from an import-following
+  // closure root. Here f.ts (a followed root) imports d.ts (a file-level leaf),
+  // and d.ts imports e.ts. e.ts must stay OUT of the protected set: otherwise a
+  // followed root silently drags a leaf's entire import subtree into FORBIDDEN,
+  // over-protecting the whole panel graph (render-live/data/markdown/style) and
+  // gutting the GATED editable surface the plan intends.
+  it("treats file-level entries as leaves even when a followed root reaches them", () => {
+    const set = computeProtectedSet(fixtureRoot, ["f.ts"], ["d.ts"]);
+    expect(set).toContain("d.ts");
+    expect(set).toContain("f.ts");
+    expect(set).not.toContain("e.ts");
+  });
 });
 
 describe("renderLock", () => {
