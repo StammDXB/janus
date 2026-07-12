@@ -8,6 +8,7 @@ import type { Realm } from "../realm.js";
 import { readJob, markJobRun, type JobKind } from "./schedule.js";
 import { runObserveJob, defaultObserveSourceDir, type ObserveResult } from "../observe/observe-job.js";
 import type { GitLogPort } from "../observe/gitlog.js";
+import { runAnticipateJob, type AnticipateJobResult } from "../anticipation/anticipate-job.js";
 
 export interface RunScheduledJobDeps {
   observeSourceDirOverride?: string;
@@ -27,14 +28,15 @@ export interface RunScheduledJobResult {
   kind: JobKind;
   distilled?: number; pruned?: number; indexed?: number;   // reflect-reindex
   observed?: ObserveResult;                                 // observe
+  anticipated?: AnticipateJobResult;                        // anticipate
 }
 
 // The re-invocation entry point launchd calls. Acquires the BC11 single-writer lock,
 // dispatches on job.kind through the GOVERNED port (so the killswitch + budget cap
 // apply exactly as on the interactive path), marks the run, and ledgers it. Every
 // arm runs inside the same withLock — observe is safe there because it makes zero
-// model calls by construction (see observe-job.ts); anticipate lands in T5 (fails
-// closed here so every intermediate commit stays green with no forward dependency).
+// model calls by construction (see observe-job.ts); anticipate re-asserts the
+// business-only realm wall at run (not just at register) before calling out.
 export async function runScheduledJob(args: RunScheduledJobArgs): Promise<RunScheduledJobResult> {
   const job = readJob(args.dataRoot, args.id);
   return withLock(args.dataRoot, `schedule:${job.id}`, args.now, async () => {
@@ -51,7 +53,7 @@ export async function runScheduledJob(args: RunScheduledJobArgs): Promise<RunSch
 async function runJobByKind(args: RunScheduledJobArgs, kind: JobKind, realm: Realm): Promise<RunScheduledJobResult> {
   if (kind === "reflect-reindex") return runReflectReindex(args, realm);
   if (kind === "observe") return runObserve(args, realm);
-  throw new Error("anticipate job not yet wired");
+  return runAnticipate(args, realm);
 }
 
 async function runReflectReindex(args: RunScheduledJobArgs, realm: Realm): Promise<RunScheduledJobResult> {
@@ -70,6 +72,11 @@ async function runObserve(args: RunScheduledJobArgs, realm: Realm): Promise<RunS
   return { ran: true, kind: "observe", observed };
 }
 
+async function runAnticipate(args: RunScheduledJobArgs, realm: Realm): Promise<RunScheduledJobResult> {
+  const anticipated = await runAnticipateJob({ llm: args.llm, dataRoot: args.dataRoot, realm, now: args.now });
+  return { ran: true, kind: "anticipate", anticipated };
+}
+
 function ledgerCounts(result: RunScheduledJobResult): Record<string, unknown> {
   if (result.kind === "reflect-reindex") {
     return { distilled: result.distilled, pruned: result.pruned, indexed: result.indexed };
@@ -78,6 +85,12 @@ function ledgerCounts(result: RunScheduledJobResult): Record<string, unknown> {
     return {
       sessions: result.observed?.sessions, digests: result.observed?.digests,
       written: result.observed?.written, capped: result.observed?.capped,
+    };
+  }
+  if (result.kind === "anticipate") {
+    return {
+      predicted: result.anticipated?.predicted, preparedOutboxId: result.anticipated?.preparedOutboxId,
+      briefPosted: result.anticipated?.briefPosted, skipReason: result.anticipated?.skipReason,
     };
   }
   return {};

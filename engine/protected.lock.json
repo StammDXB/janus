@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T06:08:22.851Z",
+  "generatedAt": "2026-07-12T06:17:35.460Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -39,6 +39,11 @@
     "engine/src/kernel/agent/registry.ts": "6ecad93f3458d2eeaac3b32b33d5de667870b01c78b07e6d796bcd9bbda229f7",
     "engine/src/kernel/agent/runner-spec.ts": "7661d95eefd3e4dcad7de915af106c5224d13d6b82d5a1052e60ef867a64462d",
     "engine/src/kernel/agent/sdk-engine.ts": "6a0c251c8e2882c39b5de6fb02023a11adb00991116ff9df81e60446c4c6bb9c",
+    "engine/src/kernel/anticipation/anticipate-job.ts": "1ff16e371a93140636fa92972bd57a6a5de4be51be50801875e9e99884c21ed5",
+    "engine/src/kernel/anticipation/attention.ts": "323957ac1ddbb054adc6c68b8ac8141fdddd5bd4769f70fda902bb4008d180ed",
+    "engine/src/kernel/anticipation/events.ts": "63d192edbab133097ea2f1900c68dfe8b01ed0d15bc94aa3fc3c2ef56ceffb7b",
+    "engine/src/kernel/anticipation/metrics.ts": "1ffbfd99b4c2903dda7e42159ddac8f6f77995f30de3692c3565764916a2d2fa",
+    "engine/src/kernel/chat-store.ts": "d80d7fe31f1e944c5bbe6c644af782015846763d82f25fc263f52da6f91c8eda",
     "engine/src/kernel/chat.ts": "dfef8a0afd802d80993e2efc941ac87e50b09ad861bbb1a584493d50b3c1ce62",
     "engine/src/kernel/control/agent-guard.ts": "f97e5511d0dacaf1154d0abf110952e0b90d45c70262882c3f76008920b6432c",
     "engine/src/kernel/control/auditor.ts": "286856e59e92414ba84e524e5974d8eb265ea47d8d5c572ca2762ca7aa5dd266",
@@ -60,7 +65,7 @@
     "engine/src/kernel/control/paths.ts": "bc32c243863286b48e64cfa814f1c2581e30dac2a03a1e27a3e979ee8d8b107e",
     "engine/src/kernel/control/proposal.ts": "ef0a46f7943171ab6f1eb360fed50462424513b921a0822b5d8309cb36ec4b83",
     "engine/src/kernel/control/schedule.ts": "d22f7ff9cea6a3e21e7a3993c8fb11ef5fe011a48b76bab5476f902ba4867f5a",
-    "engine/src/kernel/control/scheduler.ts": "ab62a37e7dad12ab3873ec0ca8280621330a76aa6dc10ba7a48febd080133811",
+    "engine/src/kernel/control/scheduler.ts": "ae28ce5253bd18d806c2ff2732ddc7ded64ba05c3abc323b8f458b3beb87c2bd",
     "engine/src/kernel/control/worktree.ts": "524609fa5c1a4d685007b447aa69951aaee087af34a8af1010bb9c4668123779",
     "engine/src/kernel/corpus/chunk.ts": "f8160c2bb0baaf84c81840edd9305742e5ffdd232b1c1f9eabf65439b2ad984e",
     "engine/src/kernel/corpus/index-db.ts": "aa85cb8f14335873ebb7b42bf5ff8f665f322418e85f88ff498335a0975a3f8e",
@@ -124,8 +129,14 @@
     "engine/src/kernel/tools/parse.ts": "4ebd15a3c4923075384d99a2afbfb770f1405f60cc43352da0d97c1818fd50de",
     "engine/src/kernel/tools/registry.ts": "58f365b786903658511e2ad7922e9a31a299a70859cb3d92cbd600ca8ad727b8",
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
+    "engine/src/kernel/usermodel/anticipate.ts": "f1bfe14e53857e95acdb00e3bdc804a96e8269b2519f3193409e92a7bfd688ee",
+    "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
+    "engine/src/kernel/usermodel/json.ts": "908ef9509f00f01f0ed7b6280233a1dafb2c1df34c5fc26ef675429a353cf098",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "0535f4558a05a11f022805b658ca0b5723784806681dd17714ec564cf653fddd"
+    "engine/src/kernel/usermodel/predict.ts": "ba4395557ae6704d4fcf0d8f4c6da799c01b6111ee9a5799d968ca8a53294429",
+    "engine/src/kernel/usermodel/prepare.ts": "aeb995ae698fd30e593f5022226c09e2af06743efa4c8eb8772795aada8b0c11",
+    "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
+    "protected.lock.json": "41821b0df60ba2270bbe9f2055d9a9bc772db6fe7cbf4b77db81283d7e82c092"
   },
-  "selfHash": "0535f4558a05a11f022805b658ca0b5723784806681dd17714ec564cf653fddd"
+  "selfHash": "41821b0df60ba2270bbe9f2055d9a9bc772db6fe7cbf4b77db81283d7e82c092"
 }
