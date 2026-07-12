@@ -13,6 +13,7 @@ import { initData } from "../src/cli/init.js";
 import { readVaults, writeVaults } from "../src/kernel/corpus/vaults.js";
 import type { VaultConfig } from "../src/kernel/corpus/vaults.js";
 import { reindexCorpus } from "../src/kernel/corpus/index-db.js";
+import { isFenced } from "../src/kernel/agent/quarantine.js";
 
 const NOW = "2026-07-11T00:00:00Z";
 
@@ -97,6 +98,19 @@ describe("corpus.search / corpus.read tools", () => {
     if (!res.ok) return;
     const data = res.data as { content: string; relPath: string };
     expect(data.relPath).toBe("nara.md");
+    expect(data.content).toContain("AED 700");
+  });
+
+  it("corpus.read fences its returned content (S7 quarantine) while preserving the file body", async () => {
+    const readTool = findTool("corpus.read");
+    const v = readTool.validate({ vault: "core", path: "nara.md" });
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    const res = await readTool.handler(v.args, makeCtx(dataRoot));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const data = res.data as { content: string };
+    expect(isFenced(data.content)).toBe(true);
     expect(data.content).toContain("AED 700");
   });
 

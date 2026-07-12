@@ -14,6 +14,10 @@ export interface ToolCtx {
   // Present in live chat/run loops; absent in pure-read tests. Tools that need a
   // model (e.g. memory.reflect) must fail loud with a clear error when it's missing.
   llm?: LLMPort;
+  // Injectable seam for web.fetch's governedWebFetch call (kernel/web/fetch.ts).
+  // Absent in real chat/agent loops (falls back to the real global fetch);
+  // tests inject a fake so the suite never touches the real network.
+  fetchImpl?: typeof fetch;
 }
 
 export interface Tool {

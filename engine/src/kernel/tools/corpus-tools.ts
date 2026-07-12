@@ -9,6 +9,7 @@ import type { Tool, ToolCtx, ToolResult } from "./types.js";
 import { readVaults } from "../corpus/vaults.js";
 import { corpusIndexPath, searchCorpus } from "../corpus/index-db.js";
 import { readCorpusFile } from "../corpus/read.js";
+import { wrapUntrusted } from "../agent/quarantine.js";
 
 const DEFAULT_SEARCH_LIMIT = 8;
 const MAX_SEARCH_LIMIT = 20;
@@ -89,7 +90,12 @@ export const corpusReadTool: Tool = {
         offset: args.offset,
         limit: args.limit,
       });
-      return { ok: true, data: result };
+      // S7 quarantine (§1.1): vault documents are untrusted content from the
+      // model's perspective (the operator did not write every word in every
+      // note as an instruction to the agent) — fence it at this tool-result
+      // boundary, the same chokepoint web.fetch uses.
+      const fenced = wrapUntrusted(`${args.vault}:${args.path}`, result.content);
+      return { ok: true, data: { ...result, content: fenced } };
     } catch (e) {
       return wrapError("corpus.read", e);
     }

@@ -59,4 +59,27 @@ describe("BC9 control config", () => {
   it("DEFAULT_CONTROL_CONFIG is PROPOSE-only in Wave 1", () => {
     expect(DEFAULT_CONTROL_CONFIG.autoMergeEnabled).toBe(false);
   });
+
+  it("loads webEnabled:false by default when no file exists (S7)", () => {
+    const cfg = loadControlConfig();
+    expect(cfg.webEnabled).toBe(false);
+  });
+
+  it("DEFAULT_CONTROL_CONFIG has webEnabled false (S7)", () => {
+    expect(DEFAULT_CONTROL_CONFIG.webEnabled).toBe(false);
+  });
+
+  it("a config file with webEnabled:true round-trips through loadControlConfig (S7)", () => {
+    const p = configPath();
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify({ webEnabled: true }));
+    const cfg = loadControlConfig();
+    expect(cfg.webEnabled).toBe(true);
+  });
+
+  it("seedControlConfig writes webEnabled:false in the seeded file (S7)", () => {
+    seedControlConfig();
+    const cfg = loadControlConfig();
+    expect(cfg.webEnabled).toBe(false);
+  });
 });
