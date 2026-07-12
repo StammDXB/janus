@@ -40,6 +40,12 @@ export default defineConfig({
   plugins: [nodeSqlitePlugin],
   test: {
     setupFiles: ["./test/setup.ts"],
+    // test/fixtures/repair-target/**/*.test.ts exist to be copied into
+    // throwaway tmp git repos and run there by the self-repair verifier's
+    // own sandboxed vitest invocation (selfrepair-verify.integration.test.ts)
+    // — they are fixture content, not part of this repo's real suite, and
+    // must never contribute to (or accidentally break) the suite floor.
+    exclude: [...configDefaults.exclude, "test/fixtures/**"],
     coverage: {
       // Preserve vitest defaults, then additionally exclude pure-type/interface-only
       // files that emit no JS and would falsely report 0% coverage.

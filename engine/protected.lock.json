@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T02:45:45.778Z",
+  "generatedAt": "2026-07-12T03:09:38.144Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -111,6 +111,8 @@
     "engine/src/kernel/selfrepair/classify.ts": "c476acefc39eb5cd5cdb87facf4e99c37dd9338f74cd78e9f7d0e5d0f525f5cb",
     "engine/src/kernel/selfrepair/lock.ts": "c3332f7f6dc1b6c36c920368949a184e17bfbd791b7e8f710c35cd233708986d",
     "engine/src/kernel/selfrepair/preflight.ts": "e84b712788d0001c7f27155fafa02f785bb33f93ab0e390bc1d04da5d50c2e54",
+    "engine/src/kernel/selfrepair/sandbox.ts": "596f791ed16ddef63e03ac7eaf9c99afc65b449b2ff64d15f84e2338f917201a",
+    "engine/src/kernel/selfrepair/verify.ts": "13400cc5ef16e6b4ec0ea0927c730f8c7cd61386ef22f7ecddb58c97b177acf0",
     "engine/src/kernel/skills/author.ts": "5bc914fc34821e45149ae7f2aa29bac99cc5b2ddb9fb5fddbdb656368fcbe8e2",
     "engine/src/kernel/skills/skill.ts": "601883e7259e8c7f31dcf395aa811717253cb24da8e021d0d7afe2829b83528f",
     "engine/src/kernel/tools/corpus-tools.ts": "4168a026ebeea38f8b5e548f911c990848837bf9f75e190007975270a1c191e6",
@@ -122,7 +124,7 @@
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "851e84460b378aabe192c83a7816a3602414b2ecb86bb579c54ab0a17c248e56"
+    "protected.lock.json": "7af4cfb8e2ca59ef63fb3af3c690d4285958f1e3fe1b6c396d5cb5f25a9a83de"
   },
-  "selfHash": "851e84460b378aabe192c83a7816a3602414b2ecb86bb579c54ab0a17c248e56"
+  "selfHash": "7af4cfb8e2ca59ef63fb3af3c690d4285958f1e3fe1b6c396d5cb5f25a9a83de"
 }
