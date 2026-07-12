@@ -68,9 +68,9 @@ describe("tool catalog injection into system prompt", () => {
     expect(prompt).toContain('{"tool":"<name>","args":{...}}');
   });
 
-  it("buildSystemPrompt output contains the act-using-tools sentence", () => {
+  it("buildSystemPrompt tells Janus to use tools when the request needs data it cannot see", () => {
     const prompt = buildSystemPrompt(dir, "business", "hi", NOW);
-    expect(prompt).toContain("You can ACT using these tools");
+    expect(prompt).toContain("use them when the request needs data you cannot already see");
   });
 
   it("all V1_TOOLS names appear in the system prompt", () => {

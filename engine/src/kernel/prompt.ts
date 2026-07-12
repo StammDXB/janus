@@ -3,6 +3,9 @@ import { realmPaths, assertNoCrossRealm } from "./realm.js";
 import { loadConstitution } from "../config/load-constitution.js";
 import { loadControlConfig } from "./control/config.js";
 import { loadWebAllowlist } from "./web/allowlist.js";
+import { isPaused } from "./control/killswitch.js";
+import { loadDailySpend, dayKey } from "./control/budget.js";
+import { listJobs } from "./control/schedule.js";
 import { retrieveMemory } from "./memory/retrieve.js";
 import { listSkills, readSkill } from "./skills/skill.js";
 import { readFoundation } from "./onboarding/profile.js";
@@ -132,6 +135,28 @@ function renderWebLine(): string {
   }
 }
 
+// Injects Janus's LIVE operational state so it reflects what is actually true
+// right now — killswitch, today's spend vs caps, scheduled jobs — instead of
+// guessing. Best-effort: any read error omits the block (never breaks the prompt).
+function renderLiveStatus(dataRoot: string, now: string): string {
+  try {
+    const b = loadControlConfig().budget;
+    const spend = loadDailySpend(dayKey(now));
+    const jobs = listJobs(dataRoot);
+    const lines = [
+      "## Your live state right now (reflect this — do not guess about it)",
+      `Killswitch: ${isPaused() ? "ENGAGED — you are paused; no model call runs until the operator resumes." : "clear (you are active)."}`,
+      `Today's usage: ${spend.calls}/${b.dailyCallCap} calls, $${spend.costUSD.toFixed(2)} of a $${b.dailyCostCapUSD} daily cost cap. If a cap is reached you enter degraded mode until the operator raises it in the cockpit (budget card) or the day rolls over.`,
+    ];
+    if (jobs.length > 0) {
+      lines.push(`Scheduled background jobs: ${jobs.map((j) => `${j.id} (${j.kind}, ${j.cadence})`).join("; ")}.`);
+    }
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
+
 function renderOperationalSurface(realm: Realm): string {
   return [
     "## Your system (how you run, and how to change yourself)",
@@ -246,6 +271,9 @@ export function buildSystemPrompt(
   if (corpusBody) parts.push(corpusBody);
 
   parts.push(renderOperationalSurface(realm));
+
+  const liveStatus = renderLiveStatus(dataRoot, now);
+  if (liveStatus) parts.push(liveStatus);
 
   parts.push(renderToolCatalog(V1_TOOLS));
   parts.push(
