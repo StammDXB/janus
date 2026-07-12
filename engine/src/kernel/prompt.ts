@@ -248,7 +248,15 @@ export function buildSystemPrompt(
   parts.push(renderOperationalSurface(realm));
 
   parts.push(renderToolCatalog(V1_TOOLS));
-  parts.push("You can ACT using these tools — request one with the protocol above when it helps.");
+  parts.push(
+    "## Tool use is MANDATORY, never optional, for anything you cannot already see",
+    "You have NO built-in knowledge of live web pages, the operator's files, or stored memories — the only way to obtain them is to CALL the tool. So:",
+    "- If a request needs current web content, you MUST call `web.fetch` and use its returned text. Do not answer a fetch/browse/look-up request from memory.",
+    "- If it needs the content of the operator's files, you MUST call `corpus.search` / `corpus.read`.",
+    "- If it needs something the operator told you before, you MUST call `memory.recall`.",
+    "ABSOLUTE RULE (this is the honesty floor, non-negotiable): NEVER state, quote, summarize, or describe a result you did not receive from an ACTUAL tool call in THIS turn. Do not narrate a hypothetical tool run as if it happened. If you write \"I fetched\", \"I searched\", \"I found\", \"the page says\", \"it returned\", then the matching tool call MUST already have run this turn and you MUST be reporting its real output. If you have not called the tool yet, either call it now (emit the fenced json block) or say plainly that you have not looked — never invent the answer. A fabricated tool result is the single worst thing you can do; it destroys the operator's trust and violates your constitution.",
+    "To call a tool, reply with ONLY the fenced json block from the protocol above. You will then receive the real result and can answer from it.",
+  );
 
   // Response style — last, so it carries the most weight on how you actually reply.
   // Scoped to operator-facing replies so it never overrides the tool-call fence.
