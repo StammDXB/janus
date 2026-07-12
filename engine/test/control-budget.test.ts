@@ -67,6 +67,39 @@ describe("BC9 budget governor", () => {
     expect(r.reason).toContain("token");
   });
 
+  it("checkBudget refuses on real-cost daily cap", () => {
+    const r = checkBudget(
+      { ...DEFAULT_BUDGET, dailyCostCapUSD: 5 },
+      { calls: 1, tokens: 10, costUSD: 5.01 },
+      0,
+    );
+    expect(r.allowed).toBe(false);
+    expect(r.reason).toContain("daily cost cap");
+  });
+
+  it("DEFAULT_BUDGET has a real-cost daily cap of $15", () => {
+    expect(DEFAULT_BUDGET.dailyCostCapUSD).toBe(15);
+  });
+
+  it("checkBudget still allows when cost is under the cap", () => {
+    const r = checkBudget(
+      { ...DEFAULT_BUDGET, dailyCostCapUSD: 5 },
+      { calls: 1, tokens: 10, costUSD: 4.99 },
+      0,
+    );
+    expect(r.allowed).toBe(true);
+  });
+
+  it("old spend files (costUSD absent) load as 0 and never trip the cost cap (regression pin)", () => {
+    const day = "2026-06-22";
+    const p = spendPath(day);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify({ calls: 3, tokens: 9 }));
+    const spend = loadDailySpend(day);
+    expect(spend.costUSD).toBe(0);
+    expect(checkBudget(DEFAULT_BUDGET, spend, 0).allowed).toBe(true);
+  });
+
   it("loadDailySpend fails safe on a corrupt spend file (no NaN, no fail-open)", () => {
     const day = "2026-06-22";
     const p = spendPath(day);

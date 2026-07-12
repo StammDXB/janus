@@ -19,6 +19,7 @@ describe("BC9 control config", () => {
     expect(cfg.budget.dailyCallCap).toBe(300);
     expect(cfg.budget.perJobCallCap).toBe(40);
     expect(cfg.budget.dailyTokenCap).toBe(5_000_000);
+    expect(cfg.budget.dailyCostCapUSD).toBe(15);
   });
 
   it("seedControlConfig writes the default config once, under JANUS_CONTROL_HOME, and is idempotent", () => {
@@ -35,7 +36,16 @@ describe("BC9 control config", () => {
     const cfg = loadControlConfig();
     expect(cfg.budget.dailyCallCap).toBe(150);     // overridden
     expect(cfg.budget.perJobCallCap).toBe(40);     // default preserved
+    expect(cfg.budget.dailyCostCapUSD).toBe(15);   // new field, default preserved
     expect(cfg.autoMergeEnabled).toBe(false);      // default preserved
+  });
+
+  it("an old on-disk budget config predating dailyCostCapUSD still merges to the default (backward compat)", () => {
+    const p = configPath();
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify({ budget: { dailyCallCap: 300, perJobCallCap: 40, dailyTokenCap: 5_000_000 } }));
+    const cfg = loadControlConfig();
+    expect(cfg.budget.dailyCostCapUSD).toBe(15);
   });
 
   it("initData seeds the control config under JANUS_CONTROL_HOME, NOT under dataRoot/control/config.json", () => {

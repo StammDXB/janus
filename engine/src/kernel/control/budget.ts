@@ -6,12 +6,17 @@ export interface BudgetConfig {
   dailyCallCap: number;
   perJobCallCap: number;
   dailyTokenCap: number;
+  // Real-cost cap in USD, checked against DailySpend.costUSD (actual model
+  // spend) — independent of the char/4 token estimate. Additive field:
+  // missing on an old on-disk config merges to this default (config.ts).
+  dailyCostCapUSD: number;
 }
 
 export const DEFAULT_BUDGET: BudgetConfig = {
   dailyCallCap: 300,
   perJobCallCap: 40,
   dailyTokenCap: 5_000_000,
+  dailyCostCapUSD: 15,
 };
 
 export interface DailySpend {
@@ -82,6 +87,9 @@ export function checkBudget(
   }
   if (daily.tokens >= cfg.dailyTokenCap) {
     return { allowed: false, reason: `daily token cap ${cfg.dailyTokenCap} reached` };
+  }
+  if (daily.costUSD >= cfg.dailyCostCapUSD) {
+    return { allowed: false, reason: `daily cost cap $${cfg.dailyCostCapUSD} reached` };
   }
   return { allowed: true, reason: "within budget" };
 }
