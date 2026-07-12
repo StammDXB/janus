@@ -30,6 +30,13 @@ export function configPath(): string {
   return join(controlHome(), "config.json");
 }
 
+// Self-repair integration-branch config (§1.4 preflight check 4). Seeded once,
+// never inferred — loadEngineConfig() (selfrepair/preflight.ts) fails closed
+// if this file is absent.
+export function engineConfigPath(): string {
+  return join(controlHome(), "engine.json");
+}
+
 export function tokenSecretPath(): string {
   return join(controlHome(), "panel.secret");
 }
