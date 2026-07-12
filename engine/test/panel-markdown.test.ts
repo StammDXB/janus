@@ -45,6 +45,12 @@ describe("renderMarkdownSafe", () => {
     expect(out).toContain(">click here</a>");
   });
 
+  it("link with whitespace in the URL is NOT an anchor (renders as inert text)", () => {
+    const out = renderMarkdownSafe("[a](https://x.com foo)");
+    expect(out).not.toContain("<a ");
+    expect(out).not.toContain('href="https://x.com foo"');
+  });
+
   it("- list -> <ul><li>", () => {
     const out = renderMarkdownSafe("- a\n- b");
     expect(out).toContain("<ul>");

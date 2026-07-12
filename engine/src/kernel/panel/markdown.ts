@@ -15,7 +15,7 @@ function renderInline(text: string): string {
   out = out.replace(/`([^`]+)`/g, (_m, code: string) => `<code>${code}</code>`);
   out = out.replace(/\*\*([^*]+)\*\*/g, (_m, t: string) => `<strong>${t}</strong>`);
   out = out.replace(/\*([^*]+)\*/g, (_m, t: string) => `<em>${t}</em>`);
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, t: string, url: string) => {
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, t: string, url: string) => {
     if (!HTTP_URL.test(url)) return t; // non-http scheme (javascript:, data:, ...) -> plain text, never an anchor
     return `<a href="${url}" rel="noopener noreferrer" target="_blank">${t}</a>`;
   });
