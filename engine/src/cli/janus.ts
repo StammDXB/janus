@@ -62,7 +62,7 @@ import { listIntegrations, readIntegration } from "../kernel/integrations/integr
 import { activateIntegration, installIntegration, revokeIntegration } from "../kernel/integrations/lifecycle.js";
 import { APPLE_REMINDERS_ARTIFACT, APPLE_CALENDAR_ARTIFACT } from "../kernel/integrations/apple.js";
 import { registerJob, readJob, listJobs, deleteJob, type ScheduledJob } from "../kernel/control/schedule.js";
-import { runScheduledJob } from "../kernel/control/scheduler.js";
+import { runScheduledJob, type RunScheduledJobResult } from "../kernel/control/scheduler.js";
 import { renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, RealLaunchctl, scheduleLaunchdProgram, renderPanelDaemonPlist, renderPanelLauncherScript } from "../kernel/control/launchd.js";
 import { panelLauncherPath } from "../kernel/control/paths.js";
 import { assertControlMigrated, migrateControl } from "../kernel/control/migrate.js";
@@ -974,6 +974,13 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
   // ── schedule command group ─────────────────────────────────────────────────
   const schedule = program.command("schedule").description("manage self-scheduled AUTO jobs");
 
+  function describeScheduledJobResult(res: RunScheduledJobResult): string {
+    if (res.kind === "observe") {
+      return `${res.observed?.written ?? 0} digests written (capped ${res.observed?.capped ?? 0})`;
+    }
+    return `distilled ${res.distilled}, pruned ${res.pruned}, indexed ${res.indexed}`;
+  }
+
   schedule.command("register")
     .description("register a nightly reflect+reindex job (AUTO)")
     .argument("<id>", "job id (slug)")
@@ -1027,7 +1034,7 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
       const job = readJob(dataRoot, id);
       const llm = buildGuardedPort(dataRoot, () => job.realm, `schedule:${id}`);
       const res = await runScheduledJob({ dataRoot, id, llm, now });
-      console.log(`ran ${id}: distilled ${res.distilled}, pruned ${res.pruned}, indexed ${res.indexed}`);
+      console.log(`ran ${id} (${res.kind}): ${describeScheduledJobResult(res)}`);
     });
 
   schedule.command("install")
