@@ -2,8 +2,8 @@
 // Deny-by-default host allowlist for the single governed web-egress path
 // (kernel/web/fetch.ts). Pure read + pure match; no network, no ledger here.
 
-import { existsSync, readFileSync } from "node:fs";
-import { webAllowlistPath } from "../control/paths.js";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { ensureControlHome, webAllowlistPath } from "../control/paths.js";
 
 export interface WebAllowlist {
   allow: string[];
@@ -23,6 +23,13 @@ export function loadWebAllowlist(): WebAllowlist {
   } catch {
     return { ...EMPTY_ALLOWLIST };
   }
+}
+
+/** Persists the allowlist to the control plane (0700 dir, via ensureControlHome).
+ *  CLI-only writer (`janus web allow`) — the tool/fetch path only ever reads. */
+export function saveWebAllowlist(list: WebAllowlist): void {
+  ensureControlHome();
+  writeFileSync(webAllowlistPath(), JSON.stringify(list, null, 2) + "\n");
 }
 
 /** True if `host` matches an allowlist entry: exact match, or a `*.suffix`

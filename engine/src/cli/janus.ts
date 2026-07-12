@@ -77,6 +77,7 @@ import { makePanelEvents } from "../kernel/panel/events.js";
 import { runPanelAction } from "../kernel/panel/actions.js";
 import { formatCliError } from "./format-cli-error.js";
 import { registerCorpusCommands } from "./corpus-commands.js";
+import { registerWebCommands } from "./web-command.js";
 import { registerDoCommand, buildGovernedAgentPort, type DoCommandDeps } from "./do-command.js";
 import { registerFixCommand, type FixCommandDeps } from "./fix-command.js";
 import { registerEngineCommands, type EngineCommandDeps } from "./engine-commands.js";
@@ -1327,6 +1328,9 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
 
   // ── corpus command groups (vault add/list, ingest, corpus search) ──────────
   registerCorpusCommands(program);
+
+  // ── web command group (allow/enable/disable/list — governs web.fetch) ─────
+  registerWebCommands(program);
 
   // ── do command (AgentPort — governed autonomous session, business only) ───
   registerDoCommand(program, deps);

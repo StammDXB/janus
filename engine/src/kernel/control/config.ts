@@ -32,6 +32,15 @@ export function loadControlConfig(): ControlConfig {
   };
 }
 
+/** Persists the full config (load-merge-write pattern belongs to the caller —
+ *  this always overwrites with exactly what it is given). CLI-only writer
+ *  (`janus web enable|disable`); handlers only ever read via loadControlConfig. */
+export function saveControlConfig(cfg: ControlConfig): void {
+  const p = configPath();
+  mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
+  writeFileSync(p, JSON.stringify(cfg, null, 2) + "\n");
+}
+
 export function seedControlConfig(): boolean {
   const p = configPath();
   if (existsSync(p)) return false;
