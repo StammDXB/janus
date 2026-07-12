@@ -81,6 +81,7 @@ import { registerWebCommands } from "./web-command.js";
 import { registerDoCommand, buildGovernedAgentPort, type DoCommandDeps } from "./do-command.js";
 import { registerFixCommand, type FixCommandDeps } from "./fix-command.js";
 import { registerEngineCommands, type EngineCommandDeps } from "./engine-commands.js";
+import { registerVerifyCommand, type VerifyCommandDeps } from "./verify-command.js";
 import { distManifestHash } from "../kernel/selfrepair/dist-manifest.js";
 import { selfConfirmReload } from "../kernel/selfrepair/reload.js";
 import { rollbackToLastGood } from "./rollback-command.js";
@@ -194,6 +195,20 @@ export async function runOnboardCommand(args: {
 // (PersonalRealmCloudWallError) before any cloud transit. realmOf is a thunk so chat's
 // in-session /realm switch is evaluated per call. `deps.adapter` lets tests inject a
 // FakeAdapter instead of a real ClaudeAdapter without touching the network.
+// JANUS_MODEL=fake selects a deterministic, no-network adapter instead of the
+// real ClaudeAdapter. Used ONLY by `janus verify`'s tier-1 CLI journeys (run
+// via child_process against a temp data root, S7 T7) so cold-start/memory/
+// corpus journeys exercise the real CLI with zero live model calls and zero
+// spend. Any other value (or unset) leaves JANUS_MODEL to do its existing job
+// as a policy-router model-name override (see resolveModel in model/router.ts)
+// and the real ClaudeAdapter is used, unchanged.
+function defaultAdapter(): LLMPort {
+  if (process.env.JANUS_MODEL === "fake") {
+    return new FakeAdapter("(janus verify tier-1: fake adapter reply)");
+  }
+  return new ClaudeAdapter();
+}
+
 export function buildGuardedPort(
   dataRoot: string,
   realmOf: () => Realm,
@@ -201,7 +216,7 @@ export function buildGuardedPort(
   deps?: { adapter?: LLMPort },
 ): LLMPort {
   const policy = loadModelPolicy(dataRoot);
-  const adapter = deps?.adapter ?? new ClaudeAdapter();
+  const adapter = deps?.adapter ?? defaultAdapter();
   const routed = makePolicyRouter({
     policy,
     inner: adapter,
@@ -230,7 +245,7 @@ export function buildGuardedPort(
 // composition seam import it from here, same as buildGuardedPort).
 export { buildGovernedAgentPort };
 
-export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineCommandDeps): Command {
+export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineCommandDeps & VerifyCommandDeps): Command {
   const program = new Command();
   program.name("janus").description("Janus — local-first personal AI OS");
 
@@ -1340,6 +1355,9 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
 
   // ── engine command group (self-repair proposal lifecycle: list/show/try/approve/reject) ──
   registerEngineCommands(program, deps);
+
+  // ── verify command (layered verification suite — tiers 0-2 free, --live adds tier 3) ──
+  registerVerifyCommand(program, deps);
 
   // ── rollback command (§1.3/§1.5 — dist-only restore of last-good, the escape hatch) ──
   program.command("rollback")
