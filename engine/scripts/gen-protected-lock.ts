@@ -50,6 +50,7 @@ export const FILE_LIST: string[] = [
   "engine/src/kernel/panel/server-core.ts",
   "engine/src/cli/janus.ts",
   "engine/src/cli/do-command.ts",
+  "engine/src/cli/fix-command.ts",
   "engine/src/kernel/agent/sdk-engine.ts",
   "engine/src/kernel/agent/adapters/**",
 ];

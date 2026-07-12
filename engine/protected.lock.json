@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T03:24:01.383Z",
+  "generatedAt": "2026-07-12T03:40:28.336Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -14,6 +14,7 @@
   ],
   "fileList": [
     "engine/src/cli/do-command.ts",
+    "engine/src/cli/fix-command.ts",
     "engine/src/cli/janus.ts",
     "engine/src/kernel/agent/adapters/**",
     "engine/src/kernel/agent/sdk-engine.ts",
@@ -21,16 +22,18 @@
     "engine/src/kernel/panel/server-core.ts"
   ],
   "files": {
-    "engine/scripts/gen-protected-lock.ts": "2d83dec8121b12cc8259731baa9a6c919755c5dbcdc4f823b4042fea62d1cb19",
+    "engine/scripts/gen-protected-lock.ts": "359da91c9f59002338504a3d3cf49885cc8f99f903a6cde569be69ec6ab4b8c2",
     "engine/src/cli/do-command.ts": "f8db4eee6c503d67a67f037509feabfe7929d759a95bcd9999878c8c8d166087",
+    "engine/src/cli/fix-command.ts": "f4d4b58c96627fc1e38a1b77e5f75411ac22c30a8f980ad93f0333a6ed79d363",
     "engine/src/cli/init.ts": "19f88eddd77aa99bbc9345abeab0fea8dcf4db36070f0b1cc0f01466034af31c",
-    "engine/src/cli/janus.ts": "8b974500059371ddc9fa3e54f6c21ae68ff3d9b187d64df90ccea9d683506344",
+    "engine/src/cli/janus.ts": "940fa69fae73f37600e8f8d0fc0fdc565dfc56d1c1146f6bc634f4a872f0426e",
     "engine/src/config/load-constitution.ts": "9299250f72b1216520e5b428d9ad44fd7e8cb6cff2e91ececb4bab942e490546",
     "engine/src/config/paths.ts": "6547461c127ecf3501241d8b1866fab54b61f2d4e34f6132138b41d46d35e7c7",
     "engine/src/kernel/agent/adapters/claude-agent.ts": "5864cef121fac1296fa27638fe1db84cccdcf9ffc07adedeb0343568331bf567",
     "engine/src/kernel/agent/adapters/fake-agent.ts": "f837837d68e57fbc19cdac9ec4056e9c30e654d552a164d3d56fa2857c83a996",
-    "engine/src/kernel/agent/adapters/runner-agent-port.ts": "392a3b3d9c6c99bfa0e79c566737afa7df3b06350b43b9bc2cdfb969fdce319b",
-    "engine/src/kernel/agent/port.ts": "3cdc221c35549b06c64ad3721afd317920f77afda717186745aa69987011a7ac",
+    "engine/src/kernel/agent/adapters/runner-agent-port.ts": "175eeba2256c51dbbefb2711a0b50e8dfa529d099baa19e0152852166cb6b671",
+    "engine/src/kernel/agent/port.ts": "13e4d73d96b4bbe74988a63d83123f4057a9c89343c4e7d1f92a7683267439fa",
+    "engine/src/kernel/agent/registry.ts": "6ecad93f3458d2eeaac3b32b33d5de667870b01c78b07e6d796bcd9bbda229f7",
     "engine/src/kernel/agent/runner-spec.ts": "7661d95eefd3e4dcad7de915af106c5224d13d6b82d5a1052e60ef867a64462d",
     "engine/src/kernel/agent/sdk-engine.ts": "6a0c251c8e2882c39b5de6fb02023a11adb00991116ff9df81e60446c4c6bb9c",
     "engine/src/kernel/anticipation/events.ts": "63d192edbab133097ea2f1900c68dfe8b01ed0d15bc94aa3fc3c2ef56ceffb7b",
@@ -112,6 +115,7 @@
     "engine/src/kernel/selfrepair/lock.ts": "c3332f7f6dc1b6c36c920368949a184e17bfbd791b7e8f710c35cd233708986d",
     "engine/src/kernel/selfrepair/preflight.ts": "e84b712788d0001c7f27155fafa02f785bb33f93ab0e390bc1d04da5d50c2e54",
     "engine/src/kernel/selfrepair/proposal.ts": "e28b3327638361f883075dc5570217432af89ab1268c51b5b6bea6c8db8be9a8",
+    "engine/src/kernel/selfrepair/repair.ts": "75d6d5a8c291886cce57ac083adc696c678632e2422005f12856434e1cd8b06c",
     "engine/src/kernel/selfrepair/sandbox.ts": "596f791ed16ddef63e03ac7eaf9c99afc65b449b2ff64d15f84e2338f917201a",
     "engine/src/kernel/selfrepair/verify.ts": "13400cc5ef16e6b4ec0ea0927c730f8c7cd61386ef22f7ecddb58c97b177acf0",
     "engine/src/kernel/skills/author.ts": "5bc914fc34821e45149ae7f2aa29bac99cc5b2ddb9fb5fddbdb656368fcbe8e2",
@@ -125,7 +129,7 @@
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "409ff26355e40d988943731c6ba9e10dc45e51dc00414666823a6b7ffadfcdca"
+    "protected.lock.json": "aa0c0cae0ee5b90ae72f6730a2fd1290adaaafbd1bf6c490359a85a0dd544c93"
   },
-  "selfHash": "409ff26355e40d988943731c6ba9e10dc45e51dc00414666823a6b7ffadfcdca"
+  "selfHash": "aa0c0cae0ee5b90ae72f6730a2fd1290adaaafbd1bf6c490359a85a0dd544c93"
 }

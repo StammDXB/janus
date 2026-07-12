@@ -78,6 +78,7 @@ import { runPanelAction } from "../kernel/panel/actions.js";
 import { formatCliError } from "./format-cli-error.js";
 import { registerCorpusCommands } from "./corpus-commands.js";
 import { registerDoCommand, buildGovernedAgentPort, type DoCommandDeps } from "./do-command.js";
+import { registerFixCommand, type FixCommandDeps } from "./fix-command.js";
 import { V1_TOOLS } from "../kernel/tools/handlers.js";
 import { addGoal, readGoals } from "../kernel/goals/goals.js";
 import type { GoalDomain } from "../kernel/goals/goals.js";
@@ -224,7 +225,7 @@ export function buildGuardedPort(
 // composition seam import it from here, same as buildGuardedPort).
 export { buildGovernedAgentPort };
 
-export function buildProgram(deps?: DoCommandDeps): Command {
+export function buildProgram(deps?: DoCommandDeps & FixCommandDeps): Command {
   const program = new Command();
   program.name("janus").description("Janus — local-first personal AI OS");
 
@@ -1296,6 +1297,9 @@ export function buildProgram(deps?: DoCommandDeps): Command {
 
   // ── do command (AgentPort — governed autonomous session, business only) ───
   registerDoCommand(program, deps);
+
+  // ── fix command (reactive self-repair — business only, PROPOSE-only) ──────
+  registerFixCommand(program, deps);
 
   // ── user-model command group ───────────────────────────────────────────────
   const userModel = program.command("user-model").description("manage the user model");

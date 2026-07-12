@@ -19,6 +19,10 @@ export interface AgentTurnArgs {
   writableRoots?: string[]; // extra sandbox allowWrite; never controlHome()/engine
   resumeSessionId?: string;
   maxTurns?: number;
+  // Additive (Delta-2, T7/T9): threaded through to AgentRunnerSpec.mode so the
+  // self-repair session's guard ctx scopes the engine-repo path out of the
+  // bash-sensitive-token deny list. Absent/"default" is unchanged everywhere else.
+  mode?: "default" | "engine-repair";
 }
 
 export interface AgentTurnResult {

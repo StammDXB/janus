@@ -70,6 +70,7 @@ function buildSpec(args: RunnerAgentPortArgs, turnArgs: AgentTurnArgs, model: st
     maxBudgetUsd: DEFAULT_MAX_BUDGET_USD,
     engineModule: args.engineModule ?? siblingAgentModule(here, "sdk-engine"),
     keychain: args.keychain,
+    mode: turnArgs.mode,
   };
 }
 
