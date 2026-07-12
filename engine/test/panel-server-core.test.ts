@@ -177,6 +177,21 @@ describe("handlePanelRequest — routes", () => {
       rmSync(d, { recursive: true, force: true });
     }
   });
+
+  it("16: GET /api/cockpit body has BOTH html and strip keys (T5 truth strip swap)", async () => {
+    const d = makeScratch();
+    try {
+      const req: PanelRequest = { method: "GET", path: "/api/cockpit", query: { token: "testtoken" } };
+      const res = await handlePanelRequest(req, fakeCtx(d));
+      expect(res.status).toBe(200);
+      const body = JSON.parse(res.body) as { html: string; strip: string };
+      expect(typeof body.html).toBe("string");
+      expect(typeof body.strip).toBe("string");
+      expect(body.strip.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("generatePanelToken", () => {

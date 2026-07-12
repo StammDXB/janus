@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { Realm } from "../realm.js";
 import { layoutPath, parseLayout, DEFAULT_LAYOUT, type PanelLayout } from "./layout.js";
 import { gatherPanelData } from "./data.js";
-import { renderLivePanel, renderCockpitNode } from "./render-live.js";
+import { renderLivePanel, renderCockpitNode, renderTruthStrip } from "./render-live.js";
 import type { PanelChatApi } from "./chat-binding.js";
 import type { ThreadMessage } from "../chat-store.js";
 import { renderMarkdownSafe } from "./markdown.js";
@@ -136,7 +136,8 @@ async function routeRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<Pan
     const layout = loadLayout(ctx);
     const data = await gatherPanelData(ctx.dataRoot, ctx.now(), ctx.realm);
     const html = layout.panels.map((n) => renderCockpitNode(n, data)).join("\n");
-    return { status: 200, contentType: "application/json", body: JSON.stringify({ html }) };
+    const strip = renderTruthStrip(data);
+    return { status: 200, contentType: "application/json", body: JSON.stringify({ html, strip }) };
   }
 
   if (method === "GET" && path === "/api/state") {

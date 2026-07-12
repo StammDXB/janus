@@ -1,6 +1,8 @@
 import type { PanelLayout, PanelNode } from "./layout.js";
 import type { PanelData } from "./data.js";
 import { escapeHtml } from "./render.js";
+import { PANEL_STYLE } from "./style.js";
+import { CLIENT_JS } from "./client-script.js";
 
 function card(title: string, bodyHtml: string): string {
   return `<section class="card"><h2>${escapeHtml(title)}</h2>${bodyHtml}</section>`;
@@ -126,293 +128,73 @@ function buildOperatorActions(): string {
   return `<div class="operator-actions">${btns}</div>`;
 }
 
-const STYLE = `
-:root{--bg:#0b0e14;--card:#141a24;--ink:#e6edf3;--muted:#8b98a9;--ok:#3fb950;--bad:#f85149;--tag:#1f6feb}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto}
-.layout{display:grid;grid-template-columns:3fr 2fr;height:100vh;overflow:hidden}
-@media(max-width:700px){.layout{grid-template-columns:1fr;height:auto}}
-#cockpit{overflow-y:auto;padding:20px}
-#chat{display:flex;flex-direction:column;border-left:1px solid #222b38;overflow:hidden}
-.cockpit-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
-.cockpit-header h1{margin:0;font-size:18px;letter-spacing:.3px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid #222b38;border-radius:12px;padding:16px 18px}
-.card h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
-.big{font-size:20px;margin:.1em 0}.muted{color:var(--muted);font-size:13px}
-.ok{color:var(--ok)}.bad{color:var(--bad)}
-ul{margin:0;padding-left:18px}.ledger li{font-size:13px;list-style:none;margin-left:-18px;padding:2px 0;border-bottom:1px solid #1b2230}
-code{background:#0d1320;padding:1px 5px;border-radius:5px}
-.tag{background:var(--tag);color:#fff;font-size:11px;padding:1px 7px;border-radius:999px;margin-left:6px}
-.operator-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-button{background:#1f2b3e;border:1px solid #2d3f5a;color:var(--ink);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13px}
-button:hover{background:#253650}
-.chat-header{padding:14px 16px;border-bottom:1px solid #222b38;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:8px}
-.chat-header h2{margin:0;font-size:14px;font-weight:600;letter-spacing:.2px}
-.chat-header .chat-realm{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
-.chat-header-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
-#thread-picker{background:#0d1320;border:1px solid #222b38;color:var(--ink);border-radius:6px;padding:4px 6px;font-size:12px;max-width:160px}
-#new-chat-btn{padding:4px 10px;font-size:12px}
-#chatlog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
-.chat-welcome{color:var(--muted);font-size:13px;line-height:1.6;padding:12px 14px;background:var(--card);border:1px solid #222b38;border-radius:10px;align-self:flex-start;max-width:90%}
-.chat-footer{padding:12px;border-top:1px solid #222b38;display:flex;gap:8px;flex-shrink:0}
-#chatinput{flex:1;background:#0d1320;border:1px solid #222b38;border-radius:8px;color:var(--ink);padding:8px 12px;font-size:14px}
-#chatinput::placeholder{color:var(--muted)}
-.msg{padding:6px 10px;border-radius:8px;font-size:14px;max-width:90%;word-break:break-word;white-space:pre-wrap}
-.msg.user{background:#1f2b3e;align-self:flex-end}
-.msg.janus{background:var(--card);border:1px solid #222b38;align-self:flex-start}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:90%;padding:10px 16px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.45)}
-.toast-ok{background:#15301c;border:1px solid var(--ok);color:#b9f0c4}
-.toast-bad{background:#3a1416;border:1px solid var(--bad);color:#ffb4ad}
-.toast[hidden]{display:none}
-`;
-
-function buildScript(): string {
-  return `
-// Auth is carried by the HttpOnly janus_token cookie set on first visit — the
-// page script never sees or inlines the loopback token (D4).
-
-// Single renderer: the server builds every card (killswitch, budget, coverage,
-// proposals, ledger, autonomy dial, flight-deck) via renderCockpitNode, keyed
-// off the operator-governed layout file. The client only asks for fresh html
-// and swaps it in — no hardcoded card list duplicated here.
-async function refreshState() {
-  try {
-    const res = await fetch("/api/cockpit");
-    if (!res.ok) return;
-    const d = await res.json();
-    const cockpit = document.getElementById("cockpit");
-    if (!cockpit) return;
-    cockpit.innerHTML =
-      '<div class="cockpit-header"><h1>Janus Control Panel</h1></div>'
-      + '<div class="cards">' + d.html + '</div>';
-  } catch (_) { /* network errors are non-fatal */ }
+// Truth strip content: the killswitch pill + Pause/Resume button, and the
+// budget chip. Exported so GET /api/cockpit (D1) can send the same
+// server-rendered fragment the initial page load uses — one renderer for
+// both the first paint and the 4s live-refresh poll, mirroring
+// renderCockpitNode's single-renderer contract for the cards.
+export function renderTruthStrip(d: PanelData): string {
+  const state = d.killswitch.paused
+    ? `<span class="bad">PAUSED</span> — ${escapeHtml(d.killswitch.reason)}`
+    : `<span class="ok">ACTIVE</span>`;
+  const button = d.killswitch.paused
+    ? `<button data-action="resume" data-confirm="Resume Janus?">Resume</button>`
+    : `<button data-action="pause" data-confirm="Pause Janus? No model calls will run until you resume.">Pause</button>`;
+  const b = d.budget;
+  return [
+    `<span id="strip-kill">${state} ${button}</span>`,
+    `<span id="strip-budget">$${b.costUSD.toFixed(4)} &middot; ${b.calls}/${b.callCap} calls</span>`,
+  ].join("");
 }
 
-// Transient status banner so every action reports its outcome instead of
-// failing silently. Lives outside #cockpit, so a state refresh never wipes it.
-var toastTimer = null;
-function showToast(msg, ok) {
-  var el = document.getElementById("toast");
-  if (!el) return;
-  el.textContent = msg;
-  el.className = "toast " + (ok ? "toast-ok" : "toast-bad");
-  el.hidden = false;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(function() { el.hidden = true; }, 6000);
-}
-
-// Event delegation — one listener survives innerHTML replacement
-document.getElementById("cockpit").addEventListener("click", async function(evt) {
-  var btn = evt.target.closest("[data-action]");
-  if (!btn) return;
-  var c = btn.getAttribute("data-confirm");
-  if (c && !window.confirm(c)) return;
-  const name = btn.getAttribute("data-action");
-  const id = btn.getAttribute("data-id");
-  const args = name === "feedback"
-    ? { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined }
-    : id ? { id } : {};
-  btn.disabled = true;
-  try {
-    const res = await fetch("/api/action", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, args }),
-    });
-    const r = await res.json().catch(function() { return {}; });
-    if (r && r.ok === false) {
-      showToast(r.detail || (name + " failed"), false);
-    } else if (name === "approve-proposal") {
-      showToast(r && r.detail ? r.detail : "Proposal approved", true);
-    }
-    await refreshState();
-  } catch (_) {
-    showToast("Couldn't reach Janus", false);
-  }
-});
-
-// Operator action buttons outside cockpit (pause/resume/reflect/reindex)
-document.querySelectorAll(".operator-actions [data-action]").forEach(function(btn) {
-  btn.addEventListener("click", async function() {
-    const name = btn.getAttribute("data-action");
-    try {
-      await fetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, args: {} }),
-      });
-      await refreshState();
-    } catch (_) { /* network errors are non-fatal */ }
-  });
-});
-
-async function sendMessage() {
-  const input = document.getElementById("chatinput");
-  const msg = input.value.trim();
-  if (!msg) return;
-  input.value = "";
-  const log = document.getElementById("chatlog");
-  const userEl = document.createElement("div");
-  userEl.className = "msg user";
-  userEl.textContent = msg;
-  log.appendChild(userEl);
-  log.scrollTop = log.scrollHeight;
-  try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: msg }),
-    });
-    const d = await res.json();
-    const replyEl = document.createElement("div");
-    replyEl.className = "msg janus";
-    replyEl.textContent = d.reply ?? "(no reply)";
-    log.appendChild(replyEl);
-    log.scrollTop = log.scrollHeight;
-  } catch (_) {
-    const errEl = document.createElement("div");
-    errEl.className = "msg janus";
-    errEl.textContent = "(error reaching Janus)";
-    log.appendChild(errEl);
-  }
-}
-
-document.getElementById("send-btn").addEventListener("click", sendMessage);
-
-// Enter sends; Shift+Enter is left free for a future multi-line input.
-document.getElementById("chatinput").addEventListener("keydown", function(evt) {
-  if (evt.key === "Enter" && !evt.shiftKey) {
-    evt.preventDefault();
-    sendMessage();
-  }
-});
-
-// Chat persistence — thread hydration, new-chat, reopen. Message bodies are
-// always set via textContent (never innerHTML) — model- and corpus-derived
-// text must not be interpreted as markup.
-function renderChatMessage(role, content) {
-  var el = document.createElement("div");
-  el.className = "msg " + (role === "user" ? "user" : "janus");
-  el.textContent = content;
-  return el;
-}
-
-var WELCOME_HTML = '<div class="chat-welcome">Ask me anything, or tell me to do something &mdash; I can use your tools (skills, reminders, calendar, your goals).</div>';
-
-// Always clears and rebuilds #chatlog — used whenever the active thread
-// changes underneath us (new chat, reopen).
-function replaceThreadLog(messages) {
-  var log = document.getElementById("chatlog");
-  if (!log) return;
-  log.innerHTML = "";
-  if (!messages || messages.length === 0) {
-    log.innerHTML = WELCOME_HTML;
-    return;
-  }
-  messages.forEach(function(m) { log.appendChild(renderChatMessage(m.role, m.content)); });
-  log.scrollTop = log.scrollHeight;
-}
-
-async function loadActiveThread() {
-  try {
-    const res = await fetch("/api/chat");
-    if (!res.ok) return;
-    const d = await res.json();
-    if (d.messages && d.messages.length > 0) replaceThreadLog(d.messages); // else keep the static welcome
-  } catch (_) { /* network errors are non-fatal */ }
-}
-
-async function refreshThreadPicker() {
-  var picker = document.getElementById("thread-picker");
-  if (!picker) return;
-  try {
-    const res = await fetch("/api/chat/threads");
-    if (!res.ok) return;
-    const d = await res.json();
-    picker.innerHTML = '<option value="">Threads&hellip;</option>';
-    (d.threads || []).forEach(function(t) {
-      var opt = document.createElement("option");
-      opt.value = t.id;
-      opt.textContent = (t.preview || "(empty)") + " \\u00b7 " + t.count;
-      picker.appendChild(opt);
-    });
-  } catch (_) { /* network errors are non-fatal */ }
-}
-
-var newChatBtn = document.getElementById("new-chat-btn");
-if (newChatBtn) {
-  newChatBtn.addEventListener("click", async function() {
-    try {
-      await fetch("/api/chat/new", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      replaceThreadLog([]);
-      await refreshThreadPicker();
-    } catch (_) {
-      showToast("Couldn't start a new chat", false);
-    }
-  });
-}
-
-var threadPicker = document.getElementById("thread-picker");
-if (threadPicker) {
-  threadPicker.addEventListener("change", async function() {
-    var id = threadPicker.value;
-    if (!id) return;
-    try {
-      const res = await fetch("/api/chat/open", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: id }),
-      });
-      const d = await res.json();
-      replaceThreadLog(d.messages);
-    } catch (_) {
-      showToast("Couldn't reach Janus", false);
-    }
-  });
-}
-
-loadActiveThread();
-refreshThreadPicker();
-
-refreshState();
-setInterval(refreshState, 4000);
-`;
-}
-
-export function renderLivePanel(layout: PanelLayout, data: PanelData): string {
-  const cockpitCards = layout.panels.map((n) => renderCockpitNode(n, data)).join("\n");
-  const operatorActions = buildOperatorActions();
+function buildTruthStrip(layout: PanelLayout, data: PanelData): string {
   const realm = (data as unknown as { realm?: string }).realm ?? "";
   const realmLabel = realm ? escapeHtml(String(realm)) : "";
   const chatRealmHtml = realmLabel ? `<span class="chat-realm">${realmLabel}</span>` : "";
+  return [
+    '<header id="truth-strip">',
+    `<span class="brand">${escapeHtml(layout.title)}</span>`,
+    chatRealmHtml,
+    `<span id="strip-state">${renderTruthStrip(data)}</span>`,
+    '<span id="strip-activity" class="activity" hidden></span>',
+    '<button id="cockpit-toggle" aria-expanded="false">Cockpit</button>',
+    "</header>",
+  ].join("");
+}
+
+function buildConversation(): string {
   const welcomeMsg = "Ask me anything, or tell me to do something &mdash; I can use your tools (skills, reminders, calendar, your goals).";
+  return [
+    '<main id="conversation">',
+    '<div class="chat-header"><h2>Chat with Janus</h2><select id="thread-picker"><option value="">Threads&hellip;</option></select><button id="new-chat-btn">New chat</button></div>',
+    `<div id="chatlog"><div class="chat-welcome">${welcomeMsg}</div></div>`,
+    '<div id="status-line" hidden></div>',
+    '<div class="chat-footer"><input id="chatinput" type="text" placeholder="Message Janus..." /><button id="send-btn">Send</button></div>',
+    "</main>",
+  ].join("");
+}
+
+function buildCockpit(layout: PanelLayout, data: PanelData): string {
+  const cockpitCards = layout.panels.map((n) => renderCockpitNode(n, data)).join("\n");
+  return [
+    '<aside id="cockpit" data-open="false">',
+    `<div class="cards">${cockpitCards}</div>`,
+    buildOperatorActions(),
+    "</aside>",
+  ].join("");
+}
+
+export function renderLivePanel(layout: PanelLayout, data: PanelData): string {
   return [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
-    `<title>${escapeHtml(layout.title)} — Live</title><style>${STYLE}</style></head>`,
-    "<body><div class=\"layout\">",
-    "<div id=\"cockpit\">",
-    `<div class="cockpit-header"><h1>${escapeHtml(layout.title)}</h1></div>`,
-    `<div class="cards">${cockpitCards}</div>`,
-    operatorActions,
-    "</div>",
-    "<div id=\"chat\">",
-    `<div class="chat-header"><h2>Chat with Janus</h2>${chatRealmHtml}<div class="chat-header-actions"><select id="thread-picker"><option value="">Threads&hellip;</option></select><button id="new-chat-btn">New chat</button></div></div>`,
-    "<div id=\"chatlog\">",
-    `<div class="chat-welcome">${welcomeMsg}</div>`,
-    "</div>",
-    "<div class=\"chat-footer\">",
-    "<input id=\"chatinput\" type=\"text\" placeholder=\"Message Janus...\" />",
-    "<button id=\"send-btn\">Send</button>",
-    "</div>",
-    "</div>",
-    "</div>",
-    "<div id=\"toast\" class=\"toast\" hidden></div>",
-    `<script>${buildScript()}</script>`,
+    `<title>${escapeHtml(layout.title)} — Live</title><style>${PANEL_STYLE}</style></head>`,
+    "<body>",
+    buildTruthStrip(layout, data),
+    buildConversation(),
+    buildCockpit(layout, data),
+    '<div id="toast" class="toast" hidden></div>',
+    `<script>${CLIENT_JS}</script>`,
     "</body></html>",
   ].join("\n");
 }

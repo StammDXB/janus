@@ -222,4 +222,50 @@ describe("renderLivePanel", () => {
     expect(html).toContain('data-action="resume"');
     expect(html).toContain("data-confirm");
   });
+
+  // --- T5: conversation-first UI (D1/D2/D3/D5/D6) ---
+
+  it("29: emits truth strip, conversation, cockpit in that DOM order", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    const a = html.indexOf('id="truth-strip"');
+    const b = html.indexOf('id="conversation"');
+    const c = html.indexOf('id="cockpit"');
+    expect(a).toBeGreaterThan(-1);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeGreaterThan(b);
+  });
+
+  it("30: killswitch pill + pause button live inside the truth strip", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    const strip = html.slice(html.indexOf('id="truth-strip"'), html.indexOf('id="conversation"'));
+    expect(strip).toContain('data-action="pause"');
+  });
+
+  it("31: script has EventSource live status and no silent '(no reply)' path", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    expect(html).toContain("EventSource(");
+    expect(html).toContain("/api/events");
+    expect(html).not.toContain("(no reply)");
+  });
+
+  it("32: script renders {ok:false} as an error bubble", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    expect(html).toContain("msg error");
+  });
+
+  it("33: assistant bubbles use server-rendered replyHtml", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    expect(html).toContain("replyHtml");
+  });
+
+  it("34: responsive: 700px breakpoint + cockpit toggle present", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    expect(html).toContain("@media(max-width:700px)");
+    expect(html).toContain('id="cockpit-toggle"');
+  });
+
+  it("35: status indicator element exists", () => {
+    const html = renderLivePanel(DEFAULT_LAYOUT, data);
+    expect(html).toContain('id="status-line"');
+  });
 });
