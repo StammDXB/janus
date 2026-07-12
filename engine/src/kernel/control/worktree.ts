@@ -2,8 +2,13 @@
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 
+// -c core.hooksPath=/dev/null neutralizes any repo hook (pre-commit, post-merge,
+// etc.) for every git invocation this helper makes — worktrees share the main
+// repo's .git/hooks dir, so an attacker-planted hook must never fire from here.
 function git(cwd: string, args: string[]): string {
-  return execFileSync("git", ["-C", cwd, ...args], { stdio: "pipe" }).toString();
+  return execFileSync("git", ["-C", cwd, "-c", "core.hooksPath=/dev/null", ...args], {
+    stdio: "pipe",
+  }).toString();
 }
 
 export function affectedFilesFromDiff(nameOnly: string): string[] {
@@ -16,11 +21,63 @@ export function createWorktree(repoRoot: string, worktreePath: string, branch: s
 
 // Stage everything (new + modified) inside the worktree, then diff against HEAD.
 // Staging is required so brand-new files (the common self-build case) show up.
+// --no-textconv --text: never let a repo-configured textconv filter or binary
+// heuristic rewrite what the diff shows us — the classifier reads this diff.
 export function worktreeDiff(worktreePath: string): { diff: string; affectedFiles: string[] } {
   git(worktreePath, ["add", "-A"]);
-  const diff = git(worktreePath, ["diff", "--cached", "HEAD"]);
+  const diff = git(worktreePath, ["diff", "--cached", "--no-textconv", "--text", "HEAD"]);
   const nameOnly = git(worktreePath, ["diff", "--cached", "--name-only", "HEAD"]);
   return { diff, affectedFiles: affectedFilesFromDiff(nameOnly) };
+}
+
+export interface RawDiffRecord {
+  oldMode: string;
+  newMode: string;
+  status: string;
+  path: string;
+  oldPath?: string;
+}
+
+// Parses `git diff --cached --raw -z HEAD` output. Each record is a NUL-separated
+// header ":oldMode newMode oldSha newSha status" followed by one path (two paths,
+// each own NUL-terminated segment, for renames/copies where status starts with R/C).
+export function parseRawDiffZ(rawZ: string): RawDiffRecord[] {
+  const parts = rawZ.split("\0").filter((p) => p.length > 0);
+  const records: RawDiffRecord[] = [];
+  let i = 0;
+  while (i < parts.length) {
+    const header = parts[i];
+    if (!header.startsWith(":")) {
+      i += 1;
+      continue;
+    }
+    const fields = header.slice(1).split(" ").filter(Boolean);
+    const [oldMode, newMode, , , status] = fields;
+    const path = parts[i + 1];
+    if (status && (status.startsWith("R") || status.startsWith("C"))) {
+      const newPath = parts[i + 2];
+      records.push({ oldMode, newMode, status, path: newPath, oldPath: path });
+      i += 3;
+    } else {
+      records.push({ oldMode, newMode, status, path });
+      i += 2;
+    }
+  }
+  return records;
+}
+
+// Same staging + rendering as worktreeDiff, plus the raw record parse the
+// classifier needs (mode flips, symlinks, renames) that name-only/patch text
+// alone cannot reveal.
+export function worktreeDiffRaw(
+  worktreePath: string,
+): { diff: string; records: RawDiffRecord[]; affectedFiles: string[] } {
+  git(worktreePath, ["add", "-A"]);
+  const diff = git(worktreePath, ["diff", "--cached", "--no-textconv", "--text", "HEAD"]);
+  const rawZ = git(worktreePath, ["diff", "--cached", "--raw", "-z", "HEAD"]);
+  const records = parseRawDiffZ(rawZ);
+  const affectedFiles = records.map((r) => r.path);
+  return { diff, records, affectedFiles };
 }
 
 // Requires git >= 2.17 (the `git worktree remove` subcommand). Modern macOS/Linux ship newer.
@@ -47,7 +104,7 @@ export function deleteBranch(repoRoot: string, branch: string): void {
 
 export function commitWorktree(worktreePath: string, message: string): void {
   git(worktreePath, ["add", "-A"]);
-  git(worktreePath, ["commit", "-q", "-m", message]);
+  git(worktreePath, ["commit", "-q", "--no-verify", "-m", message]);
 }
 
 export function mergeBranch(repoRoot: string, branch: string, message: string): void {
