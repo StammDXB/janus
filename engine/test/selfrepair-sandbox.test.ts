@@ -67,6 +67,15 @@ describe("vitestArgs", () => {
     const args = vitestArgs("/Users/x/janus", "/Users/x/wt", ["/abs/test/x.test.ts"]);
     expect(args).toContain("/abs/test/x.test.ts");
   });
+
+  // A sandboxed verify run executes exactly one test file (verify.ts:125), so a
+  // worker pool buys no speedup — it only multiplies processes. Nested inside the
+  // outer suite's own pool it fans out to cores^2 and buries the machine.
+  it("runs single-threaded — a nested run must not spawn its own worker pool", () => {
+    const args = vitestArgs("/Users/x/janus", "/Users/x/wt", ["/abs/test/x.test.ts"]);
+    expect(args).toContain("--no-file-parallelism");
+    expect(args).toContain("--poolOptions.threads.maxThreads=1");
+  });
 });
 
 describe("buildSandboxEnv", () => {

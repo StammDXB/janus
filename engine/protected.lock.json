@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T07:57:50.042Z",
+  "generatedAt": "2026-07-12T14:30:51.274Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -29,7 +29,7 @@
     "engine/src/cli/engine-commands.ts": "95490152008927b38e635e42fcfa97db104e3654132cff7d151801a15cae3b37",
     "engine/src/cli/fix-command.ts": "f4d4b58c96627fc1e38a1b77e5f75411ac22c30a8f980ad93f0333a6ed79d363",
     "engine/src/cli/init.ts": "19f88eddd77aa99bbc9345abeab0fea8dcf4db36070f0b1cc0f01466034af31c",
-    "engine/src/cli/janus.ts": "2d04c9d0dbaa7aafc9e9964d874f59f4af70f84ee2d1d61c57080291396e2cb7",
+    "engine/src/cli/janus.ts": "410d6e7b2168ebefa9c00204bb988111f5b487d28d155a808ee4a7f8ee7b35e0",
     "engine/src/config/load-constitution.ts": "9299250f72b1216520e5b428d9ad44fd7e8cb6cff2e91ececb4bab942e490546",
     "engine/src/config/paths.ts": "6547461c127ecf3501241d8b1866fab54b61f2d4e34f6132138b41d46d35e7c7",
     "engine/src/kernel/agent/adapters/claude-agent.ts": "5864cef121fac1296fa27638fe1db84cccdcf9ffc07adedeb0343568331bf567",
@@ -118,7 +118,7 @@
     "engine/src/kernel/selfrepair/proposal.ts": "e28b3327638361f883075dc5570217432af89ab1268c51b5b6bea6c8db8be9a8",
     "engine/src/kernel/selfrepair/reload.ts": "dc427147572a4496e34a6d0ace014e646bd1f649a1650a852b6a8cc2b384c568",
     "engine/src/kernel/selfrepair/repair.ts": "8ebbadedaf09aab1ceb949ce8303e9755b298a8ffb7dc03c53af3573232a35bb",
-    "engine/src/kernel/selfrepair/sandbox.ts": "332c2a274de738bfffb8084a8b03c3582ab08778a18ec2ade302405c1aa5f86e",
+    "engine/src/kernel/selfrepair/sandbox.ts": "e6c08dd871252dba2c7aaa65b3d78759c0b4535c6d2c39ed08c3412ea03fc22c",
     "engine/src/kernel/selfrepair/try-launch.ts": "e22b94c91273a941940db5d8307e4d17ea927e64a50a90e4eabd7100717d95a6",
     "engine/src/kernel/selfrepair/verify.ts": "9f1ef733d873987ddbf2f9949d4ba07959c58aa8ce7e8922ed402fabbb87cc7a",
     "engine/src/kernel/skills/author.ts": "5bc914fc34821e45149ae7f2aa29bac99cc5b2ddb9fb5fddbdb656368fcbe8e2",
@@ -140,7 +140,7 @@
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
     "engine/src/kernel/web/allowlist.ts": "51d6e30ed113e4c57a26852cdf6d1b3908a1f6086ecc7a8c004a8cb933bd4d21",
     "engine/src/kernel/web/fetch.ts": "52bbe362c0b31ff5936a9e848f67ef37b960a1485595075bf9e4eff35df6708c",
-    "protected.lock.json": "1cc08e3de856ee6922cb220bb38c03c0e8f99c56d5f0cbc14c402c31dcef2c9d"
+    "protected.lock.json": "589d2ba4d75a6163940175e18494855b5e1252ff61780e4e7d125a81454ac619"
   },
-  "selfHash": "1cc08e3de856ee6922cb220bb38c03c0e8f99c56d5f0cbc14c402c31dcef2c9d"
+  "selfHash": "589d2ba4d75a6163940175e18494855b5e1252ff61780e4e7d125a81454ac619"
 }

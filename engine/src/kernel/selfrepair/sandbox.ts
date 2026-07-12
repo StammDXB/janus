@@ -95,6 +95,10 @@ export function sandboxExecArgv(profileFile: string, cmd: string, args: string[]
 // worktree's own copy of vitest.config.ts is Tier 0 and never trusted) while
 // overriding --root to point at the target tree (pristine HEAD copy or the
 // live candidate worktree, both share the same relative `engine/` layout).
+// A verify run executes exactly ONE test file (verify.ts:125), so a worker pool
+// yields no speedup — it only multiplies processes. This run is itself spawned
+// from inside the outer suite's own pool, so leaving the nested pool unbounded
+// fans out to cores^2 node processes and freezes the machine.
 export function vitestArgs(mainRepoRoot: string, targetRoot: string, extra: string[] = []): string[] {
   return [
     "run",
@@ -102,6 +106,8 @@ export function vitestArgs(mainRepoRoot: string, targetRoot: string, extra: stri
     join(mainRepoRoot, "engine", "vitest.config.ts"),
     "--root",
     join(targetRoot, "engine"),
+    "--no-file-parallelism",
+    "--poolOptions.threads.maxThreads=1",
     ...extra,
   ];
 }

@@ -1,5 +1,23 @@
 import { defineConfig, configDefaults, type Plugin } from "vitest/config";
 import { createRequire } from "node:module";
+import { cpus } from "node:os";
+
+// Bound the worker pool instead of letting vitest claim every core.
+//
+// This suite is not CPU-light: the selfrepair family (selfrepair-apply,
+// -verify.integration, -repair, -preflight, -reload, cli-fix) each spawn REAL
+// sandboxed toolchains — a full `tsc` and a full nested `vitest` per case —
+// to prove the self-repair verifier cannot be fooled. Every worker thread can
+// therefore fan out into several heavyweight subprocesses.
+//
+// Measured on an 8-core M-series: selfrepair-apply alone runs in 47s, but with
+// an unbounded pool the same file took 269s inside the full suite — the workers
+// were thrashing against each other's subprocesses, not working. Past a low
+// bound, MORE parallelism makes this suite SLOWER and can wedge the machine.
+// A quarter of the cores (min 1) keeps the toolchain spawns from piling up.
+// Override with JANUS_TEST_THREADS when you know the box is idle.
+const MAX_TEST_THREADS = Number(process.env.JANUS_TEST_THREADS) ||
+  Math.max(1, Math.floor(cpus().length / 4));
 
 // node:sqlite is experimental and absent from Node's builtinModules list,
 // so Vite doesn't know it's a built-in and fails to resolve it.
@@ -40,6 +58,8 @@ export default defineConfig({
   plugins: [nodeSqlitePlugin],
   test: {
     setupFiles: ["./test/setup.ts"],
+    pool: "threads",
+    poolOptions: { threads: { minThreads: 1, maxThreads: MAX_TEST_THREADS } },
     // test/fixtures/repair-target/**/*.test.ts exist to be copied into
     // throwaway tmp git repos and run there by the self-repair verifier's
     // own sandboxed vitest invocation (selfrepair-verify.integration.test.ts)
