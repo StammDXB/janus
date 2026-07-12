@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T03:18:42.430Z",
+  "generatedAt": "2026-07-12T03:24:01.383Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -54,7 +54,7 @@
     "engine/src/kernel/control/lock.ts": "51d8fada99ddc58faa588f3c4ded1a7f4eb6491d7716b4d611a02c026a6e895e",
     "engine/src/kernel/control/migrate.ts": "09c91a63b8fbe5f043667c5f8544bac694654f989eede4b1d647daf5f772ec77",
     "engine/src/kernel/control/outbox.ts": "fb6b3b134ac22188777b99383543767ae06ba9e84f5f48b3b4028d7c8020ff8e",
-    "engine/src/kernel/control/paths.ts": "9961ca44c097f2608c4ab245c03a40ad93917d7a81ada0f1ba7941a389c28934",
+    "engine/src/kernel/control/paths.ts": "b32c59d1c48f483535f105314caa3964fbe3c03c2a6a065501abf7ebbc7c94eb",
     "engine/src/kernel/control/proposal.ts": "ef0a46f7943171ab6f1eb360fed50462424513b921a0822b5d8309cb36ec4b83",
     "engine/src/kernel/control/schedule.ts": "f0e95c221fd2d34691cc93db80df280a78e4672407faa7a82c8fb55f07c9b3bc",
     "engine/src/kernel/control/scheduler.ts": "1c5e47d48f98401a88528483e22c015e5a21e98a64759fe6915de948584e4145",
@@ -111,6 +111,7 @@
     "engine/src/kernel/selfrepair/classify.ts": "c476acefc39eb5cd5cdb87facf4e99c37dd9338f74cd78e9f7d0e5d0f525f5cb",
     "engine/src/kernel/selfrepair/lock.ts": "c3332f7f6dc1b6c36c920368949a184e17bfbd791b7e8f710c35cd233708986d",
     "engine/src/kernel/selfrepair/preflight.ts": "e84b712788d0001c7f27155fafa02f785bb33f93ab0e390bc1d04da5d50c2e54",
+    "engine/src/kernel/selfrepair/proposal.ts": "e28b3327638361f883075dc5570217432af89ab1268c51b5b6bea6c8db8be9a8",
     "engine/src/kernel/selfrepair/sandbox.ts": "596f791ed16ddef63e03ac7eaf9c99afc65b449b2ff64d15f84e2338f917201a",
     "engine/src/kernel/selfrepair/verify.ts": "13400cc5ef16e6b4ec0ea0927c730f8c7cd61386ef22f7ecddb58c97b177acf0",
     "engine/src/kernel/skills/author.ts": "5bc914fc34821e45149ae7f2aa29bac99cc5b2ddb9fb5fddbdb656368fcbe8e2",
@@ -124,7 +125,7 @@
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "78bbf175a588c84d14a258073d80f423e98fedcb28763212d5bebee366aef0a5"
+    "protected.lock.json": "409ff26355e40d988943731c6ba9e10dc45e51dc00414666823a6b7ffadfcdca"
   },
-  "selfHash": "78bbf175a588c84d14a258073d80f423e98fedcb28763212d5bebee366aef0a5"
+  "selfHash": "409ff26355e40d988943731c6ba9e10dc45e51dc00414666823a6b7ffadfcdca"
 }

@@ -49,6 +49,13 @@ export function credentialsDir(): string {
   return join(controlHome(), "credentials");
 }
 
+// Self-repair engine-proposal vault store (Task 8). HMAC-stamped cards live
+// here, one file per proposal id — never in the skill proposals store
+// (control/proposal.ts), which is untouched by this wave.
+export function engineProposalsDir(): string {
+  return join(controlHome(), "engine-proposals");
+}
+
 // Hardening: daemon entrypoint + logs must not be agent-writable either.
 export function panelLauncherPath(): string {
   return join(controlHome(), "panel.launcher.sh");
