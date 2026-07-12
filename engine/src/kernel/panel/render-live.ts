@@ -1,5 +1,6 @@
 import type { PanelLayout, PanelNode } from "./layout.js";
-import type { PanelData } from "./data.js";
+import type { EngineProposalCard, PanelData } from "./data.js";
+import type { VerifyEvidence } from "../selfrepair/verify.js";
 import { escapeHtml } from "./render.js";
 import { PANEL_STYLE } from "./style.js";
 import { CLIENT_JS } from "./client-script.js";
@@ -48,11 +49,46 @@ function proposalAction(disposition: string, id: string): string {
   return `<span class="muted">awaiting review</span>`;
 }
 
+// Four fixed evidence chips (§1.5, Task 12) — order matches VerifyEvidence's
+// four checks (T6): build, red-proof, no-new-red, tamper guard.
+function evidenceChips(ev: VerifyEvidence): string {
+  const chip = (label: string, ok: boolean) =>
+    `<span class="tag ${ok ? "ok" : "bad"}">${escapeHtml(label)} ${ok ? "✓" : "✗"}</span>`;
+  return (
+    chip("build", ev.build.ok) +
+    chip("red-proof", ev.redProof.ok) +
+    chip("no-new-red", ev.noNewRed.ok) +
+    chip("tamper", ev.tamperGuard.ok)
+  );
+}
+
+// A tampered card carries only `id` — every field an Approve button or a
+// diff view could act on was stripped upstream (gatherEngineProposals) the
+// instant its HMAC failed to verify. Render it as inert and unverifiable,
+// never as an approvable row.
+function renderEngineProposalRow(p: EngineProposalCard): string {
+  if (p.tampered) {
+    return `<li><code>${escapeHtml(p.id)}</code> <span class="tag engine">engine</span> ` +
+      `<span class="bad">tampered — cannot verify, refusing to render</span></li>`;
+  }
+  const action = p.disposition === "applied"
+    ? `<span class="ok">✓ applied</span>`
+    : `<button data-action="approve-proposal" data-id="${escapeHtml(p.id)}" data-diff-sha="${escapeHtml(p.diffSha256 ?? "")}">Approve</button>`;
+  const tryIt = p.candidateUrl
+    ? ` <a href="${escapeHtml(p.candidateUrl)}" target="_blank" rel="noopener">Try it →</a>`
+    : "";
+  const evidence = p.evidence ? evidenceChips(p.evidence) : "";
+  const diff = `<details><summary>diff</summary><pre>${escapeHtml(p.diff ?? "")}</pre></details>`;
+  return `<li><code>${escapeHtml(p.id)}</code> — ${escapeHtml(p.intent ?? "")} <span class="tag engine">engine</span> ` +
+    `${evidence}${tryIt} ${diff} ${action}</li>`;
+}
+
 function renderProposals(d: PanelData, title: string): string {
-  if (d.proposals.length === 0) return card(title, `<p class="muted">(empty)</p>`);
+  const engineRows = (d.engineProposals ?? []).map(renderEngineProposalRow);
+  if (d.proposals.length === 0 && engineRows.length === 0) return card(title, `<p class="muted">(empty)</p>`);
   const rows = d.proposals.map((p) => {
     return `<li><code>${escapeHtml(p.id)}</code> — ${escapeHtml(p.intent)} <span class="tag">${escapeHtml(p.disposition)}</span> ${proposalAction(p.disposition, p.id)}</li>`;
-  }).join("");
+  }).join("") + engineRows.join("");
   return card(title, `<ul>${rows}</ul>`);
 }
 

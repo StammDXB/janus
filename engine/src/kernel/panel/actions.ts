@@ -13,6 +13,8 @@ import { LlmScorer } from "../memory/scorer.js";
 import { readProposal } from "../control/proposal.js";
 import { applyPanelLayout } from "./promote.js";
 import { applySkill } from "../skills/promote.js";
+import { type KeychainPort, MacKeychain } from "../control/keychain.js";
+import { applyEngineProposal, type ApplyEngineProposalArgs, type ApplyEngineProposalResult } from "../selfrepair/apply.js";
 import { recordSurfaced } from "../anticipation/events.js";
 import { recordApprovalOutcome, recordManualOutcome } from "../usermodel/outcome.js";
 import { learnFromFeedback } from "../usermodel/feedback.js";
@@ -40,7 +42,18 @@ export interface RunPanelActionArgs {
   now: string;
   llm: LLMPort;
   auditorLlm: LLMPort;
+  // Engine self-repair seams (Task 12). Both optional: production wiring
+  // defaults to the real macOS Keychain and the real applyEngineProposal;
+  // tests inject an InMemoryKeychain / a fake apply function so a panel-action
+  // routing test never has to run the real sandboxed verify + git merge.
+  keychain?: KeychainPort;
+  applyEngineProposalFn?: (args: ApplyEngineProposalArgs) => Promise<ApplyEngineProposalResult>;
 }
+
+// Engine proposal ids are minted as `engine-fix-<slug>` (selfrepair/repair.ts);
+// routing on this prefix keeps the skill/panel-layout store (control/proposal.ts)
+// and the engine store (selfrepair/proposal.ts) fully separate, per Delta 0.5.
+const ENGINE_PROPOSAL_ID_PREFIX = "engine-";
 
 export interface ActionResult {
   ok: boolean;
@@ -119,6 +132,26 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
           if (typeof id !== "string") {
             return { ok: false, detail: "approve-proposal requires args.id (string)" };
           }
+
+          if (id.startsWith(ENGINE_PROPOSAL_ID_PREFIX)) {
+            const diffSha256 = actionArgs["diffSha256"];
+            if (typeof diffSha256 !== "string") {
+              return { ok: false, detail: "approve-proposal for an engine change requires args.diffSha256 (string) — the hash shown on the card" };
+            }
+            const apply = args.applyEngineProposalFn ?? applyEngineProposal;
+            const engineResult = await apply({
+              repoRoot, dataRoot, proposalId: id, diffSha256, now,
+              deps: { auditorLlm, keychain: args.keychain ?? new MacKeychain() },
+            });
+            appendLedger({
+              type: "panel-action",
+              detail: `approve-proposal:${id}`,
+              autonomyLevel: "OPERATOR",
+              payload: { applied: engineResult.applied },
+            }, now);
+            return { ok: engineResult.applied, detail: engineResult.reason };
+          }
+
           // Read proposal to determine type (panel:layout vs skill:*)
           const proposal = readProposal(dataRoot, id);
           const capabilityId = proposal.capabilityId ?? "";

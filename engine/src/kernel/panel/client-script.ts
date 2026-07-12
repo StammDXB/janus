@@ -64,9 +64,12 @@ async function handleActionClick(evt) {
   if (c && !window.confirm(c)) return;
   const name = btn.getAttribute("data-action");
   const id = btn.getAttribute("data-id");
+  const diffSha = btn.getAttribute("data-diff-sha");
   const args = name === "feedback"
     ? { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined }
-    : id ? { id } : {};
+    : id
+      ? (diffSha ? { id, diffSha256: diffSha } : { id })
+      : {};
   btn.disabled = true;
   try {
     const res = await fetch("/api/action", {
