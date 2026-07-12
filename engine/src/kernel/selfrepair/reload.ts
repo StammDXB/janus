@@ -111,8 +111,8 @@ async function defaultProbeCandidate(args: { cliPath: string; port: number; data
       10_000,
     );
     if (!healthy) return { ok: false, output: "candidate never answered /api/health" };
-    const token = resolvePanelToken();
-    const page = await fetch(`http://127.0.0.1:${args.port}/?token=${token}`).then((r) => r.text()).catch(() => "");
+    const panelToken = resolvePanelToken();
+    const page = await fetch(`http://127.0.0.1:${args.port}/?token=${panelToken}`).then((r) => r.text()).catch(() => "");
     const ok = page.includes('id="truth-strip"');
     return { ok, output: ok ? "probe passed" : "truth-strip marker missing from candidate page" };
   } finally {

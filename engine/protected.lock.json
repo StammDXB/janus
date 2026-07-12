@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T04:22:19.984Z",
+  "generatedAt": "2026-07-12T04:32:12.738Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -120,7 +120,7 @@
     "engine/src/kernel/selfrepair/lock.ts": "c3332f7f6dc1b6c36c920368949a184e17bfbd791b7e8f710c35cd233708986d",
     "engine/src/kernel/selfrepair/preflight.ts": "e84b712788d0001c7f27155fafa02f785bb33f93ab0e390bc1d04da5d50c2e54",
     "engine/src/kernel/selfrepair/proposal.ts": "e28b3327638361f883075dc5570217432af89ab1268c51b5b6bea6c8db8be9a8",
-    "engine/src/kernel/selfrepair/reload.ts": "204cfe3945836de71ec588fa2a01a4cbba2315963a85636881c841d8cd337bac",
+    "engine/src/kernel/selfrepair/reload.ts": "dc427147572a4496e34a6d0ace014e646bd1f649a1650a852b6a8cc2b384c568",
     "engine/src/kernel/selfrepair/repair.ts": "75d6d5a8c291886cce57ac083adc696c678632e2422005f12856434e1cd8b06c",
     "engine/src/kernel/selfrepair/sandbox.ts": "596f791ed16ddef63e03ac7eaf9c99afc65b449b2ff64d15f84e2338f917201a",
     "engine/src/kernel/selfrepair/verify.ts": "9f1ef733d873987ddbf2f9949d4ba07959c58aa8ce7e8922ed402fabbb87cc7a",
@@ -135,7 +135,7 @@
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/brief.ts": "5016c4148a73bd95d180dee5dccd4a83efee71f431ce1ff9bbefeafc4aaf1c6a",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "83b05cfecd511f59fbf7e22d93fa5527b5b9d5a23c5f3d77fca738d9d8fef6cb"
+    "protected.lock.json": "b323bae1839c9d605752c3796c541b14807ca2fe610310c5cbd91e1607c4ff3c"
   },
-  "selfHash": "83b05cfecd511f59fbf7e22d93fa5527b5b9d5a23c5f3d77fca738d9d8fef6cb"
+  "selfHash": "b323bae1839c9d605752c3796c541b14807ca2fe610310c5cbd91e1607c4ff3c"
 }
