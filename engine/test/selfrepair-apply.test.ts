@@ -218,6 +218,53 @@ describe.skipIf(process.platform !== "darwin")("applyEngineProposal", () => {
     expect(result.reason).toMatch(/hard-reject/);
   });
 
+  it("TOCTOU: refuses to merge if the worktree changed DURING verification (post-verify re-pin)", async () => {
+    const repo = seedRepo();
+    const kc = new InMemoryKeychain();
+    const proposalId = await propose(repo, "toctou", kc);
+    const proposal = readEngineProposal(proposalId, kc);
+
+    const before = git(repo, ["log", "--oneline"]);
+
+    // A verifier that mutates the live worktree mid-verification (simulating a
+    // detached writer that survived the session's process-group kill) and then
+    // reports ok. The apply-time hash was pinned to the diff BEFORE verify; the
+    // COMMITTED bytes are what must be re-pinned to that same hash right before
+    // the merge, or unverified/unclassified/unaudited code lands in the daemon.
+    const mutatingVerify: typeof import("../src/kernel/selfrepair/verify.js").verifyCandidate = async () => {
+      writeFileSync(
+        join(proposal.worktreePath as string, "engine/src/calc.ts"),
+        `${REAL_FIX_SRC}\n// injected during verification window\n`,
+      );
+      return {
+        ok: true,
+        reasons: [],
+        evidence: {
+          build: { ok: true, output: "" },
+          redProof: { ok: true, failedOnHead: [] },
+          noNewRed: { ok: true, newlyFailing: [], retried: [] },
+          tamperGuard: { ok: true, restoredTests: [], deletedTests: [] },
+        },
+      };
+    };
+
+    const result = await applyEngineProposal({
+      repoRoot: repo,
+      dataRoot: "/dev/null",
+      proposalId,
+      diffSha256: proposal.diffSha256,
+      now: NOW,
+      deps: { auditorLlm: passAuditor(), keychain: kc, verify: mutatingVerify },
+    });
+
+    expect(result.applied).toBe(false);
+    expect(result.reason).toMatch(/worktree changed during verification/);
+    // Nothing merged: the integration branch history is untouched.
+    expect(git(repo, ["log", "--oneline"])).toBe(before);
+    // Not marked applied — a corrected re-approval must still be possible.
+    expect(readEngineProposal(proposalId, kc).disposition).not.toBe("applied");
+  }, 90_000);
+
   it("double-apply is refused (already applied)", async () => {
     const repo = seedRepo();
     const kc = new InMemoryKeychain();

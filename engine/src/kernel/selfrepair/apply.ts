@@ -27,6 +27,8 @@ import { verifyCandidate } from "./verify.js";
 export interface ApplyEngineProposalDeps {
   auditorLlm: LLMPort;
   keychain: KeychainPort;
+  // Test seam only — production always uses the real sandboxed verifyCandidate.
+  verify?: typeof verifyCandidate;
 }
 
 export interface ApplyEngineProposalArgs {
@@ -92,7 +94,8 @@ export async function applyEngineProposal(args: ApplyEngineProposalArgs): Promis
   }
 
   const runTmp = mkdtempSync(join(tmpdir(), `janus-repair-apply-${proposal.id}-`));
-  const verify = await verifyCandidate({
+  const doVerify = deps.verify ?? verifyCandidate;
+  const verify = await doVerify({
     repoRoot,
     worktreePath: proposal.worktreePath,
     headSha: proposal.baseHead,
@@ -106,6 +109,21 @@ export async function applyEngineProposal(args: ApplyEngineProposalArgs): Promis
   const auditor = await runAuditor(deps.auditorLlm, { intent: proposal.intent, diff });
   if (auditor.verdict === "CONCERN") {
     return refuse(`re-audit CONCERN: ${auditor.findings.join("; ")}`);
+  }
+
+  // TOCTOU close (review finding #2): verifyCandidate above runs for >60s. The
+  // diff hash was pinned at line 78, but the bytes actually committed below are
+  // whatever the worktree holds NOW — the one merge input never re-derived after
+  // the operator's check. Re-hash the live diff immediately before the commit
+  // and refuse if a single byte moved during the verify window (e.g. a detached
+  // writer that survived the session kill). Everything classify/verify/audit
+  // inspected was `diff`; only bytes matching `liveDiffSha256` may merge.
+  const postVerify = worktreeDiffRaw(proposal.worktreePath);
+  const postVerifySha256 = createHash("sha256").update(postVerify.diff).digest("hex");
+  if (postVerifySha256 !== liveDiffSha256) {
+    return refuse(
+      "worktree changed during verification — the diff no longer matches the verified/approved hash; re-approve the current diff",
+    );
   }
 
   const lineageMessage = `engine fix: ${proposal.intent} (proposal ${proposal.id})`;
