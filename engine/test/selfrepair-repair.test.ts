@@ -165,6 +165,29 @@ describe("runEngineRepair", () => {
     expect(agent.calls.length).toBe(0);
   });
 
+  it("rejects a path-traversal --slug before any git op (fail closed)", async () => {
+    const { repo } = seedRepo();
+    const agent = new ScriptedAgentPort(applyRealFix);
+    const kc = new InMemoryKeychain();
+
+    const result = await runEngineRepair({
+      repoRoot: repo,
+      dataRoot: "/dev/null",
+      intent: "fix subtract",
+      slug: "../../etc/evil",
+      now: NOW,
+      deps: { agentPort: agent, auditorLlm: scriptedAuditor("PASS"), keychain: kc },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.refusals.some((r) => /slug/i.test(r))).toBe(true);
+    // Fail closed: no agent, no worktree, no branch — the traversal never
+    // reached createWorktree (which would join the slug into a filesystem path).
+    expect(agent.calls.length).toBe(0);
+    const branches = git(repo, ["branch", "--list"]);
+    expect(branches).not.toContain("engine-fix");
+  });
+
   it("Tier 0 change (package.json): no proposal, ledger reason hard-reject, worktree+branch removed", async () => {
     const { repo } = seedRepo();
     const agent = new ScriptedAgentPort((cwd) => writeFileSync(join(cwd, "package.json"), "{}\n"));

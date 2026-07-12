@@ -101,6 +101,15 @@ function refuse(intent: string, slug: string, reason: string, reasons: string[],
 export async function runEngineRepair(args: EngineRepairArgs): Promise<EngineRepairResult> {
   const { repoRoot, intent, slug, now, deps } = args;
 
+  // Chokepoint validation (review finding #6): slug becomes a git branch name
+  // AND a filesystem path segment (createWorktree joins it into
+  // engineWorktreeRoot). Path traversal is a known past CRITICAL, so fail closed
+  // here before any git op on anything that isn't a plain lowercase
+  // alphanumeric-hyphen token — no slashes, dots, or leading hyphen can escape.
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) {
+    return refuse(intent, slug, "invalid-slug", [`invalid slug (expected [a-z0-9-]): ${JSON.stringify(slug)}`], now);
+  }
+
   const preflight = runPreflight({ repoRoot, maxBudgetUsd: MAX_RUN_BUDGET_USD, now });
   if (!preflight.ok) {
     return refuse(intent, slug, "preflight", preflight.refusals, now);
