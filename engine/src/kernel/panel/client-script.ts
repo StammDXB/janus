@@ -67,13 +67,23 @@ async function handleActionClick(evt) {
   const diffSha = btn.getAttribute("data-diff-sha");
   const cap = btn.getAttribute("data-cap");
   const costcap = btn.getAttribute("data-costcap");
-  const args = name === "feedback"
-    ? { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined }
-    : name === "set-budget"
-      ? (costcap ? { dailyCostCapUSD: parseFloat(costcap) } : { dailyCallCap: cap ? parseInt(cap, 10) : undefined })
-      : id
-        ? (diffSha ? { id, diffSha256: diffSha } : { id })
-        : {};
+  const domain = btn.getAttribute("data-domain");
+  var args;
+  if (name === "feedback") {
+    args = { up: btn.getAttribute("data-up") === "true", outboxId: btn.getAttribute("data-outbox-id") || undefined };
+  } else if (name === "set-budget") {
+    args = costcap ? { dailyCostCapUSD: parseFloat(costcap) } : { dailyCallCap: cap ? parseInt(cap, 10) : undefined };
+  } else if (name === "web-allow") {
+    const promptedDomain = window.prompt("Allow which domain? (e.g. docs.anthropic.com, *.example.com, or * for open web)");
+    if (!promptedDomain) return;
+    args = { domain: promptedDomain };
+  } else if (name === "web-remove") {
+    args = { domain: domain };
+  } else if (id) {
+    args = diffSha ? { id: id, diffSha256: diffSha } : { id: id };
+  } else {
+    args = {};
+  }
   btn.disabled = true;
   try {
     const res = await fetch("/api/action", {

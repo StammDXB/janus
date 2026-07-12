@@ -10,6 +10,7 @@ import { isPaused } from "../src/kernel/control/killswitch.js";
 import { readLedger } from "../src/kernel/control/ledger.js";
 import { InMemoryKeychain } from "../src/kernel/control/keychain.js";
 import { loadControlConfig } from "../src/kernel/control/config.js";
+import { loadWebAllowlist } from "../src/kernel/web/allowlist.js";
 import { readProposal, writeProposal } from "../src/kernel/control/proposal.js";
 import { createWorktree } from "../src/kernel/control/worktree.js";
 import { readEngineProposal, writeEngineProposal, type EngineProposal } from "../src/kernel/selfrepair/proposal.js";
@@ -289,6 +290,111 @@ describe("runPanelAction", () => {
     });
     expect(res.ok).toBe(false);
     expect(loadControlConfig().budget.dailyCallCap).toBe(before);
+  });
+
+  // ── web-enable / web-disable / web-allow / web-remove ────────────────────
+
+  it("web-enable — sets webEnabled true and ledgers OPERATOR", async () => {
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-enable", args: {}, now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(true);
+    expect(loadControlConfig().webEnabled).toBe(true);
+
+    const ledger = readLedger();
+    const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "web-enable");
+    expect(entry).toBeDefined();
+    expect(entry?.autonomyLevel).toBe("OPERATOR");
+  });
+
+  it("web-disable — sets webEnabled false and ledgers OPERATOR", async () => {
+    await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-enable", args: {}, now: NOW, llm, auditorLlm,
+    });
+    expect(loadControlConfig().webEnabled).toBe(true);
+
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-disable", args: {}, now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(true);
+    expect(loadControlConfig().webEnabled).toBe(false);
+
+    const ledger = readLedger();
+    const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "web-disable");
+    expect(entry).toBeDefined();
+    expect(entry?.autonomyLevel).toBe("OPERATOR");
+  });
+
+  it("web-allow — valid domain is added to loadWebAllowlist().allow and ledgers OPERATOR", async () => {
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-allow", args: { domain: "docs.anthropic.com" },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(true);
+    expect(loadWebAllowlist().allow).toContain("docs.anthropic.com");
+
+    const ledger = readLedger();
+    const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "web-allow:docs.anthropic.com");
+    expect(entry).toBeDefined();
+    expect(entry?.autonomyLevel).toBe("OPERATOR");
+  });
+
+  it("web-allow — a *.suffix wildcard domain is accepted", async () => {
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-allow", args: { domain: "*.example.com" },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(true);
+    expect(loadWebAllowlist().allow).toContain("*.example.com");
+  });
+
+  it("web-allow — an empty domain returns {ok:false} and leaves the allowlist unchanged", async () => {
+    const before = loadWebAllowlist().allow;
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-allow", args: { domain: "" },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(false);
+    expect(loadWebAllowlist().allow).toEqual(before);
+  });
+
+  it("web-allow — a domain containing a space returns {ok:false} and leaves the allowlist unchanged", async () => {
+    const before = loadWebAllowlist().allow;
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-allow", args: { domain: "evil host.com" },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(false);
+    expect(loadWebAllowlist().allow).toEqual(before);
+  });
+
+  it("web-remove — removes a host from the allowlist and ledgers OPERATOR", async () => {
+    await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-allow", args: { domain: "docs.anthropic.com" },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(loadWebAllowlist().allow).toContain("docs.anthropic.com");
+
+    const res = await runPanelAction({
+      dataRoot, realm, repoRoot, baselinePath,
+      name: "web-remove", args: { domain: "docs.anthropic.com" },
+      now: NOW, llm, auditorLlm,
+    });
+    expect(res.ok).toBe(true);
+    expect(loadWebAllowlist().allow).not.toContain("docs.anthropic.com");
+
+    const ledger = readLedger();
+    const entry = ledger.find((e) => e.type === "panel-action" && e.detail === "web-remove:docs.anthropic.com");
+    expect(entry).toBeDefined();
+    expect(entry?.autonomyLevel).toBe("OPERATOR");
   });
 });
 

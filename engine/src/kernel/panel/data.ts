@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { readLedger, type LedgerEntry } from "../control/ledger.js";
 import { isPaused, pauseReason } from "../control/killswitch.js";
 import { loadControlConfig } from "../control/config.js";
+import { loadWebAllowlist } from "../web/allowlist.js";
 import { dayKey, loadDailySpend } from "../control/budget.js";
 import { listProposals, readProposal } from "../control/proposal.js";
 import { candidatePidPath, engineProposalsDir, tokenSecretPath } from "../control/paths.js";
@@ -39,6 +40,9 @@ export interface EngineProposalCard {
 export interface PanelData {
   killswitch: { paused: boolean; reason: string };
   budget: { day: string; calls: number; callCap: number; tokens: number; tokenCap: number; costUSD: number; costCap: number };
+  // Governed web-fetch state (S7): webEnabled flag + the host allowlist. Mirrors
+  // `janus web enable|disable|allow|list` (cli/web-command.ts) surfaced in the cockpit.
+  web: { enabled: boolean; hosts: string[] };
   coverage: { coverageRatio: number; passRate: number; pass: boolean; caseCount: number };
   proposals: { id: string; intent: string; disposition: string }[];
   ledger: LedgerEntry[];
@@ -166,6 +170,7 @@ export async function gatherPanelData(
   return {
     killswitch: { paused: isPaused(), reason: pauseReason() },
     budget: { day, calls: spend.calls, callCap: cfg.budget.dailyCallCap, tokens: spend.tokens, tokenCap: cfg.budget.dailyTokenCap, costUSD: spend.costUSD, costCap: cfg.budget.dailyCostCapUSD },
+    web: { enabled: cfg.webEnabled, hosts: loadWebAllowlist().allow },
     coverage,
     proposals,
     ledger: readLedger().slice(-50),

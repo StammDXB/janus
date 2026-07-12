@@ -45,6 +45,27 @@ function renderBudget(d: PanelData, title: string): string {
   );
 }
 
+// Governed web-fetch control (S7) — mirrors `janus web enable|disable|allow|list`.
+// `d.web` is required on PanelData but rendered defensively (`?? { enabled:
+// false, hosts: [] }`), same convention as renderAnticipation, so a hand-built
+// test fixture that predates this card never crashes the renderer.
+function renderWeb(d: PanelData, title: string): string {
+  const web = d.web ?? { enabled: false, hosts: [] };
+  const state = web.enabled ? `<span class="ok">ENABLED</span>` : `<span class="bad">DISABLED</span>`;
+  const toggle = web.enabled
+    ? `<button data-action="web-disable" data-confirm="Disable web egress?">Disable</button>`
+    : `<button data-action="web-enable">Enable</button>`;
+  const hostRows = web.hosts
+    .map((h) => `<li><code>${escapeHtml(h)}</code> <button data-action="web-remove" data-domain="${escapeHtml(h)}">Remove</button></li>`)
+    .join("");
+  const hostsBody = web.hosts.length > 0 ? `<ul>${hostRows}</ul>` : `<p class="muted">(no hosts allowlisted)</p>`;
+  return card(
+    title,
+    `<p class="big">${state}</p><p>${toggle}</p>${hostsBody}` +
+      `<p><button data-action="web-allow">Allow domain</button></p>`,
+  );
+}
+
 function renderCoverage(d: PanelData, title: string): string {
   const c = d.coverage;
   const pct = Math.round(c.coverageRatio * 100);
@@ -233,9 +254,12 @@ function buildConversation(): string {
 
 function buildCockpit(layout: PanelLayout, data: PanelData): string {
   const cockpitCards = layout.panels.map((n) => renderCockpitNode(n, data)).join("\n");
+  // Web control card is not layout-governed (unlike the catalog-driven cards
+  // above) — it always renders, mirroring how the truth-strip budget chip
+  // and operator-actions row sit outside the layout system.
   return [
     '<aside id="cockpit" data-open="false">',
-    `<div class="cards">${cockpitCards}</div>`,
+    `<div class="cards">${cockpitCards}${renderWeb(data, "Web")}</div>`,
     buildOperatorActions(),
     "</aside>",
   ].join("");

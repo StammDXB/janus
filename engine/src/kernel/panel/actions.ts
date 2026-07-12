@@ -13,6 +13,7 @@ import { LlmScorer } from "../memory/scorer.js";
 import { readProposal, writeProposal } from "../control/proposal.js";
 import { deleteBranch, removeWorktree } from "../control/worktree.js";
 import { loadControlConfig, saveControlConfig } from "../control/config.js";
+import { loadWebAllowlist, saveWebAllowlist } from "../web/allowlist.js";
 import { applyPanelLayout } from "./promote.js";
 import { applySkill } from "../skills/promote.js";
 import { type KeychainPort, MacKeychain } from "../control/keychain.js";
@@ -33,6 +34,10 @@ export const KNOWN_ACTIONS = new Set([
   "reject-proposal",
   "set-budget",
   "feedback",
+  "web-enable",
+  "web-disable",
+  "web-allow",
+  "web-remove",
 ]);
 
 // set-budget bounds — a cap of 0 would starve every job, six figures is
@@ -43,6 +48,12 @@ const MAX_DAILY_CALL_CAP = 100_000;
 // system; $1000/day is far past any realistic single-operator daily spend.
 const MIN_DAILY_COST_CAP = 1;
 const MAX_DAILY_COST_CAP = 1_000;
+
+// web-allow bounds — 253 is the RFC 1035 max hostname length. Shape allows an
+// exact hostname, a `*.suffix` wildcard, or a bare `*` (open web) — mirrors
+// hostAllowed's pattern grammar (kernel/web/allowlist.ts).
+const MAX_DOMAIN_LENGTH = 253;
+const DOMAIN_SHAPE = /^(\*|\*\.[a-zA-Z0-9.-]+|[a-zA-Z0-9.-]+)$/;
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -267,6 +278,51 @@ export async function runPanelAction(args: RunPanelActionArgs): Promise<ActionRe
           saveControlConfig({ ...cfg, budget: nextBudget });
           appendLedger({ type: "panel-action", detail: `set-budget:${changes.join(",")}`, autonomyLevel: "OPERATOR" }, now);
           return { ok: true, detail: `budget updated: ${changes.join(", ")}` };
+        }
+
+        case "web-enable": {
+          const cfg = loadControlConfig();
+          saveControlConfig({ ...cfg, webEnabled: true });
+          appendLedger({ type: "panel-action", detail: "web-enable", autonomyLevel: "OPERATOR" }, now);
+          return { ok: true, detail: "web enabled" };
+        }
+
+        case "web-disable": {
+          const cfg = loadControlConfig();
+          saveControlConfig({ ...cfg, webEnabled: false });
+          appendLedger({ type: "panel-action", detail: "web-disable", autonomyLevel: "OPERATOR" }, now);
+          return { ok: true, detail: "web disabled" };
+        }
+
+        case "web-allow": {
+          const domain = actionArgs["domain"];
+          if (
+            typeof domain !== "string" || domain.length === 0 ||
+            domain.length > MAX_DOMAIN_LENGTH || /\s/.test(domain) ||
+            !DOMAIN_SHAPE.test(domain)
+          ) {
+            return {
+              ok: false,
+              detail: "web-allow requires args.domain: a hostname, *.suffix wildcard, or bare * — no spaces, <=253 chars",
+            };
+          }
+          const current = loadWebAllowlist();
+          const allow = current.allow.includes(domain) ? current.allow : [...current.allow, domain];
+          saveWebAllowlist({ allow });
+          appendLedger({ type: "panel-action", detail: `web-allow:${domain}`, autonomyLevel: "OPERATOR" }, now);
+          return { ok: true, detail: `allowed ${domain}` };
+        }
+
+        case "web-remove": {
+          const domain = actionArgs["domain"];
+          if (typeof domain !== "string" || domain.length === 0) {
+            return { ok: false, detail: "web-remove requires args.domain (string)" };
+          }
+          const current = loadWebAllowlist();
+          const allow = current.allow.filter((d) => d !== domain);
+          saveWebAllowlist({ allow });
+          appendLedger({ type: "panel-action", detail: `web-remove:${domain}`, autonomyLevel: "OPERATOR" }, now);
+          return { ok: true, detail: `removed ${domain}` };
         }
 
         case "feedback": {
