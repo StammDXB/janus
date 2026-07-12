@@ -39,6 +39,7 @@ describe("open-source clean-pack", () => {
       "engine/src/kernel/selfrepair/reload.ts",        // pre-swap probe fetches `/?token=${panelToken}`; same URL-template pattern as server.ts, no real secret value
       "engine/src/kernel/panel/token.ts",              // panel token derivation: "secret"/"seed" keyword + filename usage; seed is runtime randomBytes persisted 0600, no hardcoded secret value
       "engine/src/kernel/panel/data.ts",                // engine-proposal Try-it card link `.../?token=${token}`; same URL-template pattern as server.ts/engine-commands.ts, no real secret value
+      "engine/src/kernel/verify/report.ts",            // the token SCRUBBER: carries the /token=[0-9a-f]{64}/ pattern + the literal "token=<redacted>" it substitutes. Verified zero literal 64-hex values in the file — it exists to keep secrets OUT of verify reports
     ]);
     const files = execFileSync("git", ["-C", repo, "ls-files", "engine/src", "engine/seed"], { stdio: "pipe" })
       .toString().split("\n").filter(Boolean);
