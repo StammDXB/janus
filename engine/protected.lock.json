@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T05:22:56.996Z",
+  "generatedAt": "2026-07-12T05:50:49.947Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -59,7 +59,7 @@
     "engine/src/kernel/control/outbox.ts": "fb6b3b134ac22188777b99383543767ae06ba9e84f5f48b3b4028d7c8020ff8e",
     "engine/src/kernel/control/paths.ts": "bc32c243863286b48e64cfa814f1c2581e30dac2a03a1e27a3e979ee8d8b107e",
     "engine/src/kernel/control/proposal.ts": "ef0a46f7943171ab6f1eb360fed50462424513b921a0822b5d8309cb36ec4b83",
-    "engine/src/kernel/control/schedule.ts": "f0e95c221fd2d34691cc93db80df280a78e4672407faa7a82c8fb55f07c9b3bc",
+    "engine/src/kernel/control/schedule.ts": "d22f7ff9cea6a3e21e7a3993c8fb11ef5fe011a48b76bab5476f902ba4867f5a",
     "engine/src/kernel/control/scheduler.ts": "1c5e47d48f98401a88528483e22c015e5a21e98a64759fe6915de948584e4145",
     "engine/src/kernel/control/worktree.ts": "524609fa5c1a4d685007b447aa69951aaee087af34a8af1010bb9c4668123779",
     "engine/src/kernel/corpus/chunk.ts": "f8160c2bb0baaf84c81840edd9305742e5ffdd232b1c1f9eabf65439b2ad984e",
@@ -122,7 +122,7 @@
     "engine/src/kernel/tools/registry.ts": "58f365b786903658511e2ad7922e9a31a299a70859cb3d92cbd600ca8ad727b8",
     "engine/src/kernel/tools/types.ts": "1416b77fb4063945cad720d0ac6bd5766a38991ed9eed5f8ff6cc76d502f1c96",
     "engine/src/kernel/usermodel/model.ts": "c81c45b586f9ce33b7277b86e5eaf0ac5ffbe96d9d2796ee80b4f1fc08c3698f",
-    "protected.lock.json": "311bae4332421b6cd8b1e4dbe9c47645d6721961d55bc6ede626937612d2e9c5"
+    "protected.lock.json": "90968d6b5b3a3d079a48c800186e7a8696ce7689daf43afaefd525188004cdb6"
   },
-  "selfHash": "311bae4332421b6cd8b1e4dbe9c47645d6721961d55bc6ede626937612d2e9c5"
+  "selfHash": "90968d6b5b3a3d079a48c800186e7a8696ce7689daf43afaefd525188004cdb6"
 }

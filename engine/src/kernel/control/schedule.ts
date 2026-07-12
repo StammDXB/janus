@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { type Realm } from "../realm.js";
 
-export type JobKind = "reflect-reindex";
+export type JobKind = "reflect-reindex" | "observe" | "anticipate";
+const JOB_KINDS: readonly JobKind[] = ["reflect-reindex", "observe", "anticipate"];
 export type JobActionClass = "AUTO" | "GATED";
 
 // A self-scheduled recurring job, stored as files-as-truth. Wave 3B is AUTO-class only.
@@ -16,6 +17,7 @@ export interface ScheduledJob {
   actionClass: JobActionClass;
   createdAt: string;
   lastRunAt?: string;
+  params?: { sourceDir?: string };
 }
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,48}$/;
@@ -40,6 +42,10 @@ export function registerJob(dataRoot: string, job: ScheduledJob): ScheduledJob {
   if (job.actionClass !== "AUTO") throw new GatedJobError(job.id);
   if (!Number.isInteger(job.hour) || job.hour < 0 || job.hour > 23) throw new Error(`invalid hour: ${job.hour}`);
   if (!Number.isInteger(job.minute) || job.minute < 0 || job.minute > 59) throw new Error(`invalid minute: ${job.minute}`);
+  if (!JOB_KINDS.includes(job.kind)) throw new Error(`invalid job kind: ${job.kind}`);
+  if (job.kind === "anticipate" && job.realm !== "business") {
+    throw new Error(`anticipate jobs are business-only, got "${job.realm}"`);
+  }
   mkdirSync(scheduleDir(dataRoot), { recursive: true });
   writeFileSync(jobPath(dataRoot, job.id), JSON.stringify(job, null, 2) + "\n", "utf8");
   return job;
