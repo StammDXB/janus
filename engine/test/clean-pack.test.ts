@@ -35,6 +35,7 @@ describe("open-source clean-pack", () => {
       "engine/src/kernel/panel/render-live.ts",        // embeds token in client-side JS template; no real secret value
       "engine/src/kernel/panel/server-core.ts",        // token auth handler; keyword usage only, no real secret value
       "engine/src/kernel/panel/server.ts",             // embeds token in URL template; no real secret value (same pattern as render-live)
+      "engine/src/cli/engine-commands.ts",             // `try it: .../?token=${resolvePanelToken()}` URL template; no real secret value (same pattern as server.ts)
       "engine/src/kernel/panel/token.ts",              // panel token derivation: "secret"/"seed" keyword + filename usage; seed is runtime randomBytes persisted 0600, no hardcoded secret value
     ]);
     const files = execFileSync("git", ["-C", repo, "ls-files", "engine/src", "engine/seed"], { stdio: "pipe" })
