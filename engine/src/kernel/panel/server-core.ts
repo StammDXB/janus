@@ -58,6 +58,11 @@ export interface PanelServerCtx {
   chat: (msg: string, now: string) => Promise<{ reply: string; model: string; threadId?: string }>;
   action: (name: string, args: unknown, now: string) => Promise<{ ok: boolean; detail?: string }>;
   chatApi?: PanelChatApi;
+  // Self-repair hot-reload (§1.3): the boot shim, launchd, and a terminal
+  // `curl` all need an unauthenticated liveness probe. Optional so every
+  // existing ctx literal in the test suite keeps compiling unchanged;
+  // production wiring (cli/janus.ts) always supplies it.
+  health?: () => { gitSha: string; distHash: string };
 }
 
 const FORBIDDEN: PanelResponse = {
@@ -206,6 +211,12 @@ const FAVICON: PanelResponse = {
 export async function handlePanelRequest(req: PanelRequest, ctx: PanelServerCtx): Promise<PanelResponse> {
   // Favicon is a harmless browser auto-request — return empty 204 before token check.
   if (req.method === "GET" && req.path === "/favicon.ico") return FAVICON;
+  // Health is an unauthenticated loopback liveness probe (§1.3) — the boot
+  // shim, launchd, and a terminal `curl` all need it to work with no token.
+  if (req.method === "GET" && req.path === "/api/health") {
+    const { gitSha, distHash } = ctx.health ? ctx.health() : { gitSha: "unknown", distHash: "unknown" };
+    return { status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, gitSha, distHash }) };
+  }
   if (!isAuthorized(req.query, req.cookies, ctx.token)) return FORBIDDEN;
   try {
     return await routeRequest(req, ctx);

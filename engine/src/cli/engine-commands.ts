@@ -20,7 +20,9 @@ import { deleteBranch, removeWorktree } from "../kernel/control/worktree.js";
 import type { LLMPort } from "../kernel/model/port.js";
 import { resolvePanelToken } from "../kernel/panel/token.js";
 import { applyEngineProposal } from "../kernel/selfrepair/apply.js";
+import { reloadEngine, type ReloadEngineResult } from "../kernel/selfrepair/reload.js";
 import { tscBinPath } from "../kernel/selfrepair/sandbox.js";
+import { launchdLabel } from "../kernel/control/launchd.js";
 import {
   listOpenEngineProposals,
   readEngineProposal,
@@ -33,6 +35,8 @@ export interface EngineCommandDeps {
   auditorLlm?: LLMPort;
   keychain?: KeychainPort;
   repoRoot?: string;
+  // Test seam only — production always uses the real reloadEngine (T11).
+  reloadEngine?: typeof reloadEngine;
 }
 
 interface EngineCommandOpts {
@@ -153,6 +157,37 @@ export function registerEngineCommands(program: Command, deps?: EngineCommandDep
           return;
         }
         console.log(`approved and merged: ${result.mergeSha}`);
+
+        // §1.3: build the merge into dist.next, probe it, bank last-good,
+        // swap. This CLI invocation is a one-shot process, not the
+        // supervised panel daemon — process.exit(0) here would do nothing
+        // useful — so "exit" is instead a best-effort `launchctl kickstart`
+        // of the ALREADY-RUNNING daemon, which is what launchd's KeepAlive
+        // actually needs to respawn it under the boot shim's probation.
+        // Never fatal: a reload hiccup must not make a successful merge look
+        // like a failed approve.
+        const doReload = deps?.reloadEngine ?? reloadEngine;
+        try {
+          const reloadResult: ReloadEngineResult = await doReload({
+            repoRoot,
+            dataRoot,
+            mergeSha: result.mergeSha as string,
+            now: new Date().toISOString(),
+            deps: {
+              keychain: kc,
+              exit: () => {
+                try {
+                  execFileSync("launchctl", ["kickstart", "-k", `gui/${process.getuid?.() ?? 0}/${launchdLabel("panel")}`], { stdio: "pipe" });
+                } catch {
+                  // best-effort — no supervised daemon installed (e.g. dev checkout) is not an error here.
+                }
+              },
+            },
+          });
+          console.log(reloadResult.ok ? `reload: ${reloadResult.reason}` : `reload refused: ${reloadResult.reason}`);
+        } catch (reloadErr) {
+          console.log(`reload: ${formatCliError(reloadErr)}`);
+        }
       } catch (err) {
         console.error(formatCliError(err));
         process.exitCode = 1;

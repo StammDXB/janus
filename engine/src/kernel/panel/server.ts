@@ -15,6 +15,7 @@ export interface StartPanelServerArgs {
   now?: () => string;
   chatApi?: PanelChatApi;
   events?: PanelEvents;
+  health?: () => { gitSha: string; distHash: string };
 }
 
 // SSE heartbeat interval — keeps intermediaries (and dead-connection detection)
@@ -57,10 +58,10 @@ function parseCookies(header: string | undefined): Record<string, string> {
 }
 
 export async function startPanelServer(args: StartPanelServerArgs): Promise<PanelServerHandle> {
-  const { dataRoot, realm, port, token, chat, action, chatApi, events } = args;
+  const { dataRoot, realm, port, token, chat, action, chatApi, events, health } = args;
   const nowFn = args.now ?? (() => new Date().toISOString());
 
-  const ctx: PanelServerCtx = { dataRoot, realm, token, now: nowFn, chat, action, chatApi };
+  const ctx: PanelServerCtx = { dataRoot, realm, token, now: nowFn, chat, action, chatApi, health };
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");

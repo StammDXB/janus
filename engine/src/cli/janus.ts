@@ -51,7 +51,7 @@ import { reindexSkills, searchSkills } from "../kernel/skills/index-db.js";
 import { proposeSkill, applySkill } from "../kernel/skills/promote.js";
 import type { SkillEvalSpec } from "../kernel/skills/eval-spec.js";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
 import { repoRoot } from "../config/paths.js";
@@ -80,6 +80,9 @@ import { registerCorpusCommands } from "./corpus-commands.js";
 import { registerDoCommand, buildGovernedAgentPort, type DoCommandDeps } from "./do-command.js";
 import { registerFixCommand, type FixCommandDeps } from "./fix-command.js";
 import { registerEngineCommands, type EngineCommandDeps } from "./engine-commands.js";
+import { distManifestHash } from "../kernel/selfrepair/dist-manifest.js";
+import { selfConfirmReload } from "../kernel/selfrepair/reload.js";
+import { rollbackToLastGood } from "./rollback-command.js";
 import { V1_TOOLS } from "../kernel/tools/handlers.js";
 import { addGoal, readGoals } from "../kernel/goals/goals.js";
 import type { GoalDomain } from "../kernel/goals/goals.js";
@@ -1117,6 +1120,16 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
       });
     });
 
+  // GET /api/health's gitSha (§1.3, T11) — best-effort, "unknown" fail-closed
+  // rather than crashing the health probe over a git hiccup.
+  function readGitHeadSha(root: string): string {
+    try {
+      return execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { stdio: "pipe" }).toString().trim();
+    } catch {
+      return "unknown";
+    }
+  }
+
   // ── panel command group ──────────────────────────────────────────────────
   const panel = program.command("panel").description("the local control panel (BC4)");
 
@@ -1194,7 +1207,14 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
       const chatApi = makePanelChat(dataRoot, realm, llm, events);
       const action = (name: string, a: unknown, n: string) =>
         runPanelAction({ dataRoot, realm, repoRoot: repoRoot(), baselinePath: defaultBaselinePath(), name, args: a as Record<string, unknown>, now: n, llm, auditorLlm });
-      const handle = await startPanelServer({ dataRoot, realm, port, token, chat: chatApi.send, chatApi, action, now, events });
+      const health = () => ({ gitSha: readGitHeadSha(repoRoot()), distHash: distManifestHash(join(repoRoot(), "engine", "dist")) });
+      // Self-confirm (§1.3, T11): if this boot is under reload probation,
+      // clear the intent (survived) or ledger a rollback the shim already
+      // performed. Never allowed to crash panel startup itself.
+      try {
+        selfConfirmReload({ repoRoot: repoRoot(), keychain: new MacKeychain(), now: now() });
+      } catch { /* self-confirm is best-effort; panel startup must never depend on it */ }
+      const handle = await startPanelServer({ dataRoot, realm, port, token, chat: chatApi.send, chatApi, action, now, events, health });
       // Write the live URL where the operator / launchd log can find it.
       writeFileSync(panelUrlPath(), handle.url + "\n");
       console.log(`Panel: ${handle.url}`);
@@ -1304,6 +1324,20 @@ export function buildProgram(deps?: DoCommandDeps & FixCommandDeps & EngineComma
 
   // ── engine command group (self-repair proposal lifecycle: list/show/try/approve/reject) ──
   registerEngineCommands(program, deps);
+
+  // ── rollback command (§1.3/§1.5 — dist-only restore of last-good, the escape hatch) ──
+  program.command("rollback")
+    .description("dist-only restore of last-good (the escape hatch) — never touches git")
+    .action(() => {
+      const result = rollbackToLastGood(repoRoot());
+      if (!result.ok) {
+        console.log(`rollback refused: ${result.reason}`);
+        process.exitCode = 1;
+        return;
+      }
+      console.log(result.reason);
+      console.log("relaunch the panel daemon (or `launchctl kickstart -k com.janus.panel`) to boot the restored dist.");
+    });
 
   // ── user-model command group ───────────────────────────────────────────────
   const userModel = program.command("user-model").description("manage the user model");

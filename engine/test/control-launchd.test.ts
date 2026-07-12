@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   renderLaunchdPlist, installLaunchdJob, uninstallLaunchdJob, launchdPlistPath,
-  launchdLabel, scheduleLaunchdProgram, renderPanelLauncherScript, type LaunchctlRunner,
+  launchdLabel, scheduleLaunchdProgram, renderPanelLauncherScript, renderPanelDaemonPlist,
+  type LaunchctlRunner,
 } from "../src/kernel/control/launchd.js";
 
 class FakeLaunchctl implements LaunchctlRunner {
@@ -58,8 +59,26 @@ describe("launchd", () => {
     });
     expect(sh).toContain("sort -V | tail -1");
     expect(sh).toContain('exec "$NODE"');
-    expect(sh).toContain("/repo/engine/dist/cli/janus.js");
     expect(sh).toContain("panel serve --port 7777");
     expect(sh).toContain('--data "/d"');
+  });
+
+  // T11 (§1.3): the launcher execs the boot shim, not the CLI directly — the
+  // shim is what performs the probation-bump / auto-rollback check on every
+  // boot, so the compiled CLI is never invoked without it in front.
+  it("renderPanelLauncherScript execs engine/boot/shim.mjs (derived from cliPath), passing panel serve args through", () => {
+    const sh = renderPanelLauncherScript({
+      cliPath: "/repo/engine/dist/cli/janus.js", dataRoot: "/d", port: 7777,
+    });
+    expect(sh).toContain('exec "$NODE" "/repo/engine/boot/shim.mjs" panel serve --port 7777 --data "/d"');
+    expect(sh).not.toContain("/repo/engine/dist/cli/janus.js");
+  });
+
+  // T11 (§1.3): ThrottleInterval bounds the worst-case respawn thrash to ~10s
+  // between attempts (two respawns in the broken-boot -> shim-restore case).
+  it("renderPanelDaemonPlist includes ThrottleInterval 10", () => {
+    const plist = renderPanelDaemonPlist({ launcherPath: "/repo/.janus/control/panel.launcher.sh" });
+    expect(plist).toContain("<key>ThrottleInterval</key>");
+    expect(plist).toContain("<integer>10</integer>");
   });
 });

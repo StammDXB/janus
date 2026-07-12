@@ -82,6 +82,14 @@ export function uninstallLaunchdJob(args: { runner: LaunchctlRunner; home: strin
   if (existsSync(p)) rmSync(p);
 }
 
+// engine/dist/cli/janus.js -> engine/boot/shim.mjs (siblings under engine/).
+// The shim, not the compiled CLI, is what launchd must exec directly — it
+// performs the reload-intent probation bump / auto-rollback check on every
+// boot (§1.3) before ever importing the real CLI itself.
+function shimPathFromCliPath(cliPath: string): string {
+  return cliPath.replace(/dist\/cli\/janus\.js$/, "boot/shim.mjs");
+}
+
 // Pure renderer for the panel daemon's launcher shell script. launchd bakes
 // ProgramArguments in at INSTALL time; if we point it straight at
 // process.execPath (an .nvm path), a later Node upgrade or nvm alias change
@@ -91,6 +99,7 @@ export function uninstallLaunchdJob(args: { runner: LaunchctlRunner; home: strin
 export function renderPanelLauncherScript(args: {
   cliPath: string; dataRoot: string; port: number;
 }): string {
+  const shimPath = shimPathFromCliPath(args.cliPath);
   return [
     "#!/bin/sh",
     "# Janus panel launcher — resolves node at exec time so a Node upgrade never leaves launchd thrash-respawning a ghost.",
@@ -99,7 +108,7 @@ export function renderPanelLauncherScript(args: {
     '[ -x "$NODE" ] || NODE=/opt/homebrew/bin/node',
     '[ -x "$NODE" ] || NODE=/usr/local/bin/node',
     '[ -x "$NODE" ] || { echo "janus panel launcher: no node found" >&2; exit 1; }',
-    `exec "$NODE" "${args.cliPath}" panel serve --port ${args.port} --data "${args.dataRoot}"`,
+    `exec "$NODE" "${shimPath}" panel serve --port ${args.port} --data "${args.dataRoot}"`,
     "",
   ].join("\n");
 }
@@ -133,6 +142,11 @@ export function renderPanelDaemonPlist(args: {
     "  <true/>",
     "  <key>KeepAlive</key>",
     "  <true/>",
+    // Worst-case respawn thrash (broken boot -> shim attempt bump -> broken
+    // boot -> shim restores last-good) is two respawns, bounded to ~10s each
+    // by this floor (§1.3) rather than launchd's rapid-fail default cadence.
+    "  <key>ThrottleInterval</key>",
+    "  <integer>10</integer>",
     "  <key>StandardOutPath</key>",
     `  <string>${logBase}.out.log</string>`,
     "  <key>StandardErrorPath</key>",

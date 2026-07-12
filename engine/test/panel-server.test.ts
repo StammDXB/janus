@@ -66,6 +66,26 @@ describe("panel HTTP server", () => {
     expect((body as Record<string, unknown>).error).toBe("forbidden");
   });
 
+  it("1b: GET /api/health with NO token → 200 + the injected {gitSha, distHash}", async () => {
+    const dataRoot = makeDataRoot();
+    roots.push(dataRoot);
+    const handle = await startPanelServer({
+      dataRoot,
+      realm: "business",
+      port: 0,
+      token,
+      chat: async (msg) => ({ reply: `echo: ${msg}`, model: "fake" }),
+      action: async (name) => ({ ok: true, detail: name }),
+      now: () => "2026-06-24T00:00:00Z",
+      health: () => ({ gitSha: "deadbeef", distHash: "cafef00d" }),
+    });
+    handles.push(handle);
+
+    const { status, body } = await fetchJson(`http://127.0.0.1:${handle.port}/api/health`);
+    expect(status).toBe(200);
+    expect(body).toEqual({ ok: true, gitSha: "deadbeef", distHash: "cafef00d" });
+  });
+
   it("2: GET /api/state with token → 200 + killswitch key present", async () => {
     const dataRoot = makeDataRoot();
     roots.push(dataRoot);

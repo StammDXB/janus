@@ -65,6 +65,31 @@ export function daemonLogBase(): string {
   return join(controlHome(), "panel.daemon");
 }
 
+// Self-repair hot-reload + auto-rollback (§1.3, Task 11). The boot shim
+// (engine/boot/shim.mjs) reads reload.intent.json / last-good.json /
+// dists/<hash>/ directly off disk with its own inlined copy of this logic —
+// it is dependency-free by design and cannot import compiled TS — so these
+// paths are the single source of truth both sides must agree on.
+export function reloadIntentPath(): string {
+  return join(controlHome(), "reload.intent.json");
+}
+
+export function lastGoodDistPath(): string {
+  return join(controlHome(), "last-good.json");
+}
+
+export function distsDir(): string {
+  return join(controlHome(), "dists");
+}
+
+export function rollbackMarkerPath(): string {
+  return join(controlHome(), "rollback.marker.json");
+}
+
+export function candidatePidPath(): string {
+  return join(controlHome(), "candidate.pid.json");
+}
+
 // Migration support
 export function backupsRoot(): string {
   return join(homedir(), ".janus", "backups");
