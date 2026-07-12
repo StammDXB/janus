@@ -177,9 +177,12 @@ export function renderTruthStrip(d: PanelData): string {
     ? `<button data-action="resume" data-confirm="Resume Janus?">Resume</button>`
     : `<button data-action="pause" data-confirm="Pause Janus? No model calls will run until you resume.">Pause</button>`;
   const b = d.budget;
+  const waiting = (d.anticipation?.items ?? []).filter((i) => i.kind === "tray").length;
+  const waitingHtml = waiting > 0 ? `<span id="strip-waiting">${waiting} waiting for you</span>` : "";
   return [
     `<span id="strip-kill">${state} ${button}</span>`,
     `<span id="strip-budget">$${b.costUSD.toFixed(4)} &middot; ${b.calls}/${b.callCap} calls</span>`,
+    waitingHtml,
   ].join("");
 }
 

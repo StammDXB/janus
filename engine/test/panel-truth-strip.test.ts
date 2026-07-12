@@ -34,4 +34,24 @@ describe("renderTruthStrip", () => {
     expect(html).toContain('data-action="resume"');
     expect(html).toContain("data-confirm");
   });
+
+  it("shows the waiting-for-you count of tray items (T7)", () => {
+    const withItems: PanelData = {
+      ...data,
+      anticipation: {
+        readiness: null,
+        items: [
+          { kind: "tray", id: "a", title: "Memo", outboxId: "a" },
+          { kind: "tray", id: "b", title: "Plan", outboxId: "b" },
+          { kind: "prediction", id: "p", title: "x", confidence: 0.9 },
+        ],
+      },
+    };
+    expect(renderTruthStrip(withItems)).toContain("2 waiting for you");
+  });
+
+  it("omits the waiting-for-you span when there are no tray items (silence discipline)", () => {
+    const empty: PanelData = { ...data, anticipation: { readiness: null, items: [] } };
+    expect(renderTruthStrip(empty)).not.toContain("waiting for you");
+  });
 });
