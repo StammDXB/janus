@@ -9,7 +9,7 @@
 // dispatches + ledgers it (a "gated" tool would be blocked before dispatch).
 import { randomUUID } from "node:crypto";
 import type { Tool, ToolCtx, ToolResult } from "./types.js";
-import { AgentSessionRegistry } from "../agent/registry.js";
+import { sharedAgentRegistry } from "../agent/registry.js";
 
 export const agentRunTool: Tool = {
   name: "agent.run",
@@ -33,7 +33,7 @@ export const agentRunTool: Tool = {
     const jobId = `chat-do:${randomUUID()}`;
     try {
       const port = ctx.agentPortFactory(jobId);
-      const registry = new AgentSessionRegistry();
+      const registry = sharedAgentRegistry(); // process-global cap: refuses a 2nd concurrent session
       const rawHandle = await port.startTurn({ prompt: args.task, task: "task", realm: ctx.realm, cwd: args.cwd });
       const handle = registry.register(jobId, rawHandle);
       let text = "";

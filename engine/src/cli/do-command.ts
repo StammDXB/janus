@@ -15,7 +15,7 @@ import type { Command } from "commander";
 import { resolveDataRoot } from "../config/paths.js";
 import { RunnerAgentPort } from "../kernel/agent/adapters/runner-agent-port.js";
 import type { AgentPort } from "../kernel/agent/port.js";
-import { AgentSessionRegistry } from "../kernel/agent/registry.js";
+import { sharedAgentRegistry } from "../kernel/agent/registry.js";
 import { loadControlConfig } from "../kernel/control/config.js";
 import { makeGovernedAgentPort } from "../kernel/control/governed-agent-port.js";
 import { resolveRealm, type Realm } from "../kernel/realm.js";
@@ -60,7 +60,7 @@ async function runDoAction(taskParts: string[], opts: DoCommandOpts, deps?: DoCo
     const realm = resolveRealm(opts.realm);
     const task = taskParts.join(" ");
     const port = buildGovernedAgentPort(dataRoot, realm, jobId, deps);
-    const registry = new AgentSessionRegistry();
+    const registry = sharedAgentRegistry();
 
     const rawHandle = await port.startTurn({ prompt: task, task: "task", realm, cwd: opts.cwd });
     const handle = registry.register(jobId, rawHandle);

@@ -25,7 +25,8 @@ import { LlmScorer } from "../memory/scorer.js";
 import { authorEphemeralSkill } from "../skills/author.js";
 import { CORPUS_TOOLS } from "./corpus-tools.js";
 import { KERNEL_WEB_TOOLS } from "./web-tools.js";
-import { AGENT_TOOLS } from "./agent-tools.js";
+// AGENT_TOOLS import intentionally omitted — agent.run is temporarily out of the
+// chat schema (see V1_TOOLS below); the tool + its tests still live in agent-tools.ts.
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -492,5 +493,10 @@ export const V1_TOOLS: Tool[] = [
   memoryRememberTool,
   ...CORPUS_TOOLS,
   ...KERNEL_WEB_TOOLS,
-  ...AGENT_TOOLS,
+  // AGENT_TOOLS (agent.run / hands) temporarily removed from the CHAT schema:
+  // a hands session BLOCKS the chat HTTP reply, so a long or hung session froze
+  // the whole cockpit (observed: 4 concurrent sessions, two hung 10+ min, the
+  // channel dead). It is re-added as ASYNC background sessions — start-and-stream,
+  // never block, global concurrency cap, a Stop button — in the Claude-Code-parity
+  // milestone (P2). Hands remain available at the CLI via `janus do`.
 ];

@@ -167,3 +167,15 @@ export class AgentSessionRegistry {
     return ids;
   }
 }
+
+// A PROCESS-GLOBAL shared registry so the concurrency cap is enforced across ALL
+// callers, not per-call-site. The bug this closes: agent.run and `janus do` each
+// did `new AgentSessionRegistry()`, so maxConcurrent=1 was per-instance —
+// nothing stopped many sessions running at once. In the long-lived daemon that
+// let chat spawn 4 concurrent hands sessions that piled up, wedged the machine,
+// and froze the cockpit. One shared registry makes the cap real: a second
+// concurrent session is refused with ConcurrencyLimitError rather than spawned.
+let sharedRegistry: AgentSessionRegistry | null = null;
+export function sharedAgentRegistry(): AgentSessionRegistry {
+  return (sharedRegistry ??= new AgentSessionRegistry());
+}

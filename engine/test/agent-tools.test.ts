@@ -7,17 +7,12 @@
 
 import { describe, it, expect } from "vitest";
 import { V1_TOOLS } from "../src/kernel/tools/handlers.js";
+import { agentRunTool } from "../src/kernel/tools/agent-tools.js";
 import type { ToolCtx } from "../src/kernel/tools/types.js";
 import { FakeAgentPort } from "../src/kernel/agent/adapters/fake-agent.js";
 import type { AgentPort, AgentTurnResult } from "../src/kernel/agent/port.js";
 
 const NOW = "2026-07-12T00:00:00.000Z";
-
-function findTool(name: string) {
-  const t = V1_TOOLS.find((t) => t.name === name);
-  if (!t) throw new Error(`Tool not found in V1_TOOLS: ${name}`);
-  return t;
-}
 
 function makeCtx(overrides?: Partial<ToolCtx>): ToolCtx {
   return { dataRoot: "/unused", realm: "business", now: NOW, ...overrides };
@@ -44,44 +39,47 @@ function makeFakePortFactory(): (jobId: string) => AgentPort {
 }
 
 describe("agent.run tool", () => {
-  it("is registered in V1_TOOLS with name agent.run", () => {
-    const tool = findTool("agent.run");
-    expect(tool.name).toBe("agent.run");
-    expect(tool.autonomy).toBe("local-mutation");
+  it("agent.run is temporarily OUT of the chat schema (blocking hands froze the cockpit; re-added async in P2)", () => {
+    expect(V1_TOOLS.some((t) => t.name === "agent.run")).toBe(false);
+  });
+
+  it("the tool itself still exists with name agent.run / local-mutation", () => {
+    expect(agentRunTool.name).toBe("agent.run");
+    expect(agentRunTool.autonomy).toBe("local-mutation");
   });
 
   it("validate rejects a missing task", () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ cwd: "/tmp/work" });
     expect(v.ok).toBe(false);
   });
 
   it("validate rejects an empty task", () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "   ", cwd: "/tmp/work" });
     expect(v.ok).toBe(false);
   });
 
   it("validate rejects a missing cwd", () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "build the thing" });
     expect(v.ok).toBe(false);
   });
 
   it("validate rejects an empty cwd", () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "build the thing", cwd: "" });
     expect(v.ok).toBe(false);
   });
 
   it("validate accepts a well-formed task + cwd", () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "build the thing", cwd: "/tmp/work" });
     expect(v.ok).toBe(true);
   });
 
   it("handler drives the governed session to completion via a fake factory (business realm)", async () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "build the thing", cwd: "/tmp/work" });
     expect(v.ok).toBe(true);
     if (!v.ok) return;
@@ -96,7 +94,7 @@ describe("agent.run tool", () => {
   });
 
   it("handler refuses in the personal realm (cloud-walled)", async () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "build the thing", cwd: "/tmp/work" });
     expect(v.ok).toBe(true);
     if (!v.ok) return;
@@ -108,7 +106,7 @@ describe("agent.run tool", () => {
   });
 
   it("handler fails loud when no agentPortFactory is wired into ctx", async () => {
-    const tool = findTool("agent.run");
+    const tool = agentRunTool;
     const v = tool.validate({ task: "build the thing", cwd: "/tmp/work" });
     expect(v.ok).toBe(true);
     if (!v.ok) return;

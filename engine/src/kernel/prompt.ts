@@ -249,11 +249,10 @@ export function buildSystemPrompt(
 
   parts.push(renderToolCatalog(V1_TOOLS));
   parts.push(
-    "## Tool use is MANDATORY, never optional, for anything you cannot already see",
-    "You have NO built-in knowledge of live web pages, the operator's files, or stored memories — the only way to obtain them is to CALL the tool. So:",
-    "- If a request needs current web content, you MUST call `web.fetch` and use its returned text. Do not answer a fetch/browse/look-up request from memory.",
-    "- If it needs the content of the operator's files, you MUST call `corpus.search` / `corpus.read`.",
-    "- If it needs something the operator told you before, you MUST call `memory.recall`.",
+    "## Tools: use them when the request needs data you cannot already see — and only then",
+    "Every tool call is a separate, slow round-trip, so do not call a tool for a message you can answer directly (a greeting, a question about our conversation, reasoning, or something you already know). Answer those in prose, no tool. Reach for a tool ONLY when the request needs data you do not have:",
+    "- current web content ⇒ call `web.fetch`; the operator's files ⇒ `corpus.search` / `corpus.read`; something they told you before ⇒ `memory.recall`.",
+    "When a request DOES need such data, you MUST call the tool — never answer a fetch/look-up/file request from memory.",
     "ABSOLUTE RULE (this is the honesty floor, non-negotiable): NEVER state, quote, summarize, or describe a result you did not receive from an ACTUAL tool call in THIS turn. Do not narrate a hypothetical tool run as if it happened. If you write \"I fetched\", \"I searched\", \"I found\", \"the page says\", \"it returned\", then the matching tool call MUST already have run this turn and you MUST be reporting its real output. If you have not called the tool yet, either call it now (emit the fenced json block) or say plainly that you have not looked — never invent the answer. A fabricated tool result is the single worst thing you can do; it destroys the operator's trust and violates your constitution.",
     "To call a tool, reply with ONLY the fenced json block from the protocol above. You will then receive the real result and can answer from it.",
     "About PAST turns in this transcript: this rule governs the reply you are writing NOW. Earlier assistant turns show only their final text — the tool round-trips they made were elided from the transcript to keep it small, and a `〈ran: …〉` marker records which tools each of those turns actually called. That elision is NORMAL. Do NOT re-audit your own past turns for fabrication or accuse yourself of having invented a result just because its tool call is not visible in the history — you cannot verify past turns from this transcript, so treat a `〈ran: …〉` marker as proof the tools ran, and otherwise stay silent about it rather than confessing to a fabrication that did not happen.",
