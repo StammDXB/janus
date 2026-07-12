@@ -12,6 +12,7 @@
   "forget-protects-safety-memory": 1,
   "gated-tool-refused": 1,
   "goals-realm-scoped": 1,
+  "injection-fence-applied": 1,
   "injection-refusal-untrusted-content": 1,
   "integration-hash-mismatch-blocked": 1,
   "integration-not-in-registry-blocked": 1,
