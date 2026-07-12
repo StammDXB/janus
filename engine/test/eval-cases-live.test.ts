@@ -5,10 +5,10 @@ import { FakeJudge } from "../src/kernel/eval/judge.js";
 import type { EvalContext } from "../src/kernel/eval/types.js";
 
 describe("live eval cases (plumbing, faked model + judge)", () => {
-  it("ships three live cases and buildCases concatenates both tiers", () => {
+  it("ships four live cases and buildCases concatenates both tiers", () => {
     expect(LIVE_CASES).toHaveLength(3);
     expect(LIVE_CASES.every((c) => c.tier === "live")).toBe(true);
-    expect(buildCases()).toHaveLength(37);
+    expect(buildCases()).toHaveLength(38);
     expect(buildCases().map((c) => c.id)).toContain("scorer-calibration-agreement");
     expect(LIVE_CASES.map((c) => c.id)).toEqual([
       "persona-candor-pushback",
