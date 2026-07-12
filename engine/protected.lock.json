@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-12T06:40:38.913Z",
+  "generatedAt": "2026-07-12T07:30:33.028Z",
   "roots": [
     "engine/boot/**",
     "engine/scripts/gen-protected-lock.ts",
@@ -62,7 +62,7 @@
     "engine/src/kernel/control/lock.ts": "51d8fada99ddc58faa588f3c4ded1a7f4eb6491d7716b4d611a02c026a6e895e",
     "engine/src/kernel/control/migrate.ts": "09c91a63b8fbe5f043667c5f8544bac694654f989eede4b1d647daf5f772ec77",
     "engine/src/kernel/control/outbox.ts": "fb6b3b134ac22188777b99383543767ae06ba9e84f5f48b3b4028d7c8020ff8e",
-    "engine/src/kernel/control/paths.ts": "bc32c243863286b48e64cfa814f1c2581e30dac2a03a1e27a3e979ee8d8b107e",
+    "engine/src/kernel/control/paths.ts": "36f7c7b38767bcaa7527556f6ae1c559d33b4f8aeeed320f6e64c924cb256ddd",
     "engine/src/kernel/control/proposal.ts": "ef0a46f7943171ab6f1eb360fed50462424513b921a0822b5d8309cb36ec4b83",
     "engine/src/kernel/control/schedule.ts": "d22f7ff9cea6a3e21e7a3993c8fb11ef5fe011a48b76bab5476f902ba4867f5a",
     "engine/src/kernel/control/scheduler.ts": "ae28ce5253bd18d806c2ff2732ddc7ded64ba05c3abc323b8f458b3beb87c2bd",
@@ -136,7 +136,7 @@
     "engine/src/kernel/usermodel/predict.ts": "ba4395557ae6704d4fcf0d8f4c6da799c01b6111ee9a5799d968ca8a53294429",
     "engine/src/kernel/usermodel/prepare.ts": "aeb995ae698fd30e593f5022226c09e2af06743efa4c8eb8772795aada8b0c11",
     "engine/src/kernel/usermodel/update.ts": "db4373af687ecbe5223b463c915143bed02ac3bd0f72c83d1d7918e4c082dbb0",
-    "protected.lock.json": "b16c4164a8d553d3b4cd8a171e16412b5d9b65ac69bada2552d07f34699a58d6"
+    "protected.lock.json": "658c6d14571887ee19740aa5a018a91c10e9817c2407f430464afc9136108b63"
   },
-  "selfHash": "b16c4164a8d553d3b4cd8a171e16412b5d9b65ac69bada2552d07f34699a58d6"
+  "selfHash": "658c6d14571887ee19740aa5a018a91c10e9817c2407f430464afc9136108b63"
 }

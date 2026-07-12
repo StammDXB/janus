@@ -30,6 +30,14 @@ export function configPath(): string {
   return join(controlHome(), "config.json");
 }
 
+// S7 governed web-fetch (kernel/web/fetch.ts): deny-by-default host allowlist.
+// Lives in the control plane (like config.json/budget/) — never under a
+// caller-supplied dataRoot, so no test/tmp dir can silently diverge from the
+// one chokepoint that actually gates egress.
+export function webAllowlistPath(): string {
+  return join(controlHome(), "web-allowlist.json");
+}
+
 // Self-repair integration-branch config (§1.4 preflight check 4). Seeded once,
 // never inferred — loadEngineConfig() (selfrepair/preflight.ts) fails closed
 // if this file is absent.
